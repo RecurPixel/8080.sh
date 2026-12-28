@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Eighty80.Application.Abstractions;
+using Eighty80.Application.Options;
 using Eighty80.Domain.Entities;
 using Eighty80.Domain.Enums;
 using Eighty80.Infrastructure.DecisionAi;
@@ -9,6 +10,7 @@ using Eighty80.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Endpoint = Eighty80.Domain.Entities.Endpoint;
 
 namespace Eighty80.Web.Pages.Endpoints;
@@ -18,7 +20,9 @@ public sealed class EndpointIndexModel(
     EndpointSessionService sessionService,
     ISecretProtector secretProtector,
     DestinationDispatcher dispatcher,
-    DecisionCircuitBreaker circuitBreaker) : PageModel
+    DecisionCircuitBreaker circuitBreaker,
+    IOptions<EditionOptions> editionOptions,
+    IOptions<CloudAbuseOptions> abuseOptions) : PageModel
 {
     public bool UnauthorizedView { get; private set; }
     public Guid EndpointId { get; private set; }
@@ -220,6 +224,15 @@ public sealed class EndpointIndexModel(
         TodayQuarantined = todayRows.Sum(a => a.QuarantinedCnt);
 
         BuildBanners();
+        if (editionOptions.Value.IsCloud && !Endpoint.AccountId.HasValue && abuseOptions.Value.AnonEventCap > 0)
+        {
+            var anonScored = await db.Events.AsNoTracking()
+                .CountAsync(e => e.EndpointId == id && e.Route != EventRoute.Held, ct);
+            if (anonScored >= abuseOptions.Value.AnonEventCap)
+            {
+                Banners.Add(("warn", $"Anonymous endpoints include {abuseOptions.Value.AnonEventCap} free scored events. Sign in to raise your limit to 500/mo."));
+            }
+        }
     }
 
     private void BuildBanners()

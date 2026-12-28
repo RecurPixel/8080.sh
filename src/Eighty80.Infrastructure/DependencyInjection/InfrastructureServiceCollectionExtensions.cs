@@ -126,6 +126,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddTransient<IDecisionEngine>(sp => sp.GetRequiredService<OllamaDecisionEngine>());
         services.AddTransient<IDecisionEngineResolver, DecisionEngineResolver>();
         services.AddSingleton<DecisionCircuitBreaker>();
+        services.AddSingleton<DailyAiTokenBudget>();
 
         // Phase 2: Outbox Worker, Burst Summarizer, Destination Dispatcher & Batch Analytics
         services.Configure<OutboxWorkerOptions>(_ => { });

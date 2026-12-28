@@ -59,6 +59,41 @@ builder.Services.Configure<EditionOptions>(opts =>
     opts.PublicBaseUrl = editionOptions.PublicBaseUrl;
 });
 
+var cloudAbuseOptions = new CloudAbuseOptions
+{
+    MaxDailyEmails = int.TryParse(builder.Configuration["EIGHTY80_MAX_DAILY_EMAILS"], out var maxEmails) && maxEmails >= 0
+        ? maxEmails
+        : 80,
+    EmailCooldownSeconds = int.TryParse(builder.Configuration["EIGHTY80_EMAIL_COOLDOWN_SECONDS"], out var emailCd) && emailCd >= 0
+        ? emailCd
+        : 120,
+    MaxNewAccountsPerDay = int.TryParse(builder.Configuration["EIGHTY80_MAX_NEW_ACCOUNTS_PER_DAY"], out var maxNewAcc) && maxNewAcc >= 0
+        ? maxNewAcc
+        : 0,
+    MaxTotalAccounts = int.TryParse(builder.Configuration["EIGHTY80_MAX_TOTAL_ACCOUNTS"], out var maxTotAcc) && maxTotAcc >= 0
+        ? maxTotAcc
+        : 0,
+    AnonEndpointHourlyLimit = int.TryParse(builder.Configuration["EIGHTY80_ANON_ENDPOINT_HOURLY_LIMIT"], out var anonEpLim) && anonEpLim >= 0
+        ? anonEpLim
+        : 3,
+    AnonEventCap = int.TryParse(builder.Configuration["EIGHTY80_ANON_EVENT_CAP"], out var anonEvCap) && anonEvCap >= 0
+        ? anonEvCap
+        : 50,
+    MaxDailyAiTokens = long.TryParse(builder.Configuration["EIGHTY80_MAX_DAILY_AI_TOKENS"], out var maxTok) && maxTok >= 0
+        ? maxTok
+        : 5_000_000L
+};
+builder.Services.Configure<CloudAbuseOptions>(opts =>
+{
+    opts.MaxDailyEmails = cloudAbuseOptions.MaxDailyEmails;
+    opts.EmailCooldownSeconds = cloudAbuseOptions.EmailCooldownSeconds;
+    opts.MaxNewAccountsPerDay = cloudAbuseOptions.MaxNewAccountsPerDay;
+    opts.MaxTotalAccounts = cloudAbuseOptions.MaxTotalAccounts;
+    opts.AnonEndpointHourlyLimit = cloudAbuseOptions.AnonEndpointHourlyLimit;
+    opts.AnonEventCap = cloudAbuseOptions.AnonEventCap;
+    opts.MaxDailyAiTokens = cloudAbuseOptions.MaxDailyAiTokens;
+});
+
 // 2. Parse and validate master key (fails fast in non-Development if missing or invalid)
 var secretProtectorOptions = SecretProtectorOptions.FromConfiguration(
     builder.Configuration,
@@ -85,6 +120,20 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (ctx, ct) =>
+    {
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            ctx.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+        }
+
+        if (ctx.HttpContext.Request.Path.StartsWithSegments("/api/v1/endpoints"))
+        {
+            await ctx.HttpContext.Response.WriteAsJsonAsync(
+                new { error = "Anonymous endpoint creation limit reached. Please wait before creating another endpoint, or sign in for a permanent workspace." },
+                cancellationToken: ct);
+        }
+    };
     options.AddPolicy("playground", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -94,6 +143,28 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("anon_endpoint_create", httpContext =>
+    {
+        if (!editionOptions.IsCloud || cloudAbuseOptions.AnonEndpointHourlyLimit <= 0)
+        {
+            return RateLimitPartition.GetNoLimiter("unlimited");
+        }
+
+        if (CloudMagicLinkService.TryGetAccountId(httpContext.User, out _) ||
+            httpContext.User.IsInRole("Admin"))
+        {
+            return RateLimitPartition.GetNoLimiter("auth");
+        }
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = cloudAbuseOptions.AnonEndpointHourlyLimit,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0
+            });
+    });
     options.AddPolicy("login", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

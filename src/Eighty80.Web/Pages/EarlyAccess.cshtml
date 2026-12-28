@@ -4,6 +4,12 @@
     ViewData["Title"] = "Early access";
     ViewData["NoIndex"] = true;
 }
+@section Head {
+    @if (Model.TurnstileEnabled)
+    {
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    }
+}
 <div class="max-w-xl rounded border border-border bg-surface p-6">
     <h1 class="text-xl font-semibold text-text">Early access &amp; keep your endpoint</h1>
     <p class="mt-2 text-sm text-text-2">Leave your email to register for Cloud access and claim any active 24h anonymous endpoint open in this browser so it does not expire.</p>
@@ -26,6 +32,10 @@
             {
                 <p class="mt-1 text-text-2">We also sent a 15-minute sign-in link to your email so you can open your endpoints from any device.</p>
             }
+            @if (!string.IsNullOrWhiteSpace(Model.MagicLinkNotice))
+            {
+                <p class="mt-1 text-review">@Model.MagicLinkNotice</p>
+            }
         </div>
     }
     else
@@ -35,6 +45,10 @@
                 <label for="ea-email" class="mb-1 block text-text-2">Email address</label>
                 <input id="ea-email" name="email" type="email" required placeholder="you@company.com" class="w-full rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text" />
             </div>
+            @if (Model.TurnstileEnabled)
+            {
+                <div class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="early_access"></div>
+            }
             <button type="submit" class="rounded border border-accent bg-accent px-4 py-2 font-medium text-white hover:opacity-90">Save email &amp; claim endpoint</button>
         </form>
     }

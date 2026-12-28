@@ -38,6 +38,7 @@ public static class PlaygroundEndpoints
         IPiiScrubber scrubber,
         RulesDecisionEngine rulesEngine,
         IDecisionEngineResolver engineResolver,
+        DailyAiTokenBudget dailyAiBudget,
         IOptions<DecisionAiOptions> decisionOptions,
         IOptions<EditionOptions> editionOptions,
         CancellationToken ct)
@@ -101,9 +102,8 @@ public static class PlaygroundEndpoints
         }
         else if (TryResolveLiveAiProvider(decisionOptions.Value, editionOptions.Value, out var liveKey, out var byok))
         {
-            var engine = engineResolver.Resolve(liveKey);
-            var result = await engine.ScoreAsync(decisionReq, byok, ct);
-            if (result.Score is not float liveScore || result.Degraded)
+            var isManaged = DailyAiTokenBudget.IsManagedProvider(liveKey, byok is not null);
+            if (isManaged && !dailyAiBudget.HasBudget())
             {
                 var demo = PlaygroundDemoScorer.Score(ruleText, scrubbed.CleanedJson);
                 score = demo.Score;
@@ -115,11 +115,31 @@ public static class PlaygroundEndpoints
             }
             else
             {
-                score = Math.Clamp(liveScore, 0f, 1f);
-                latencyMs = result.LatencyMs;
-                provider = result.ModelId;
-                isSimulated = false;
-                reason = $"Scored live by {result.ModelId}.";
+                var engine = engineResolver.Resolve(liveKey);
+                var result = await engine.ScoreAsync(decisionReq, byok, ct);
+                if (isManaged)
+                {
+                    dailyAiBudget.RecordTokens(result.TokensIn);
+                }
+
+                if (result.Score is not float liveScore || result.Degraded)
+                {
+                    var demo = PlaygroundDemoScorer.Score(ruleText, scrubbed.CleanedJson);
+                    score = demo.Score;
+                    latencyMs = demo.LatencyMs;
+                    provider = "demo";
+                    isSimulated = true;
+                    simulationNote = DemoSimulationNote;
+                    reason = demo.Reason;
+                }
+                else
+                {
+                    score = Math.Clamp(liveScore, 0f, 1f);
+                    latencyMs = result.LatencyMs;
+                    provider = result.ModelId;
+                    isSimulated = false;
+                    reason = $"Scored live by {result.ModelId}.";
+                }
             }
         }
         else

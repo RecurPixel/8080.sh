@@ -3,7 +3,12 @@ using System.Net.Mail;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Eighty80.Application.Options;
+using Eighty80.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace Eighty80.Web.Services;
 
@@ -67,17 +72,125 @@ public sealed class SmtpMagicLinkEmailSender(
     }
 }
 
-public sealed class CloudMagicLinkService(IDataProtectionProvider dataProtectionProvider)
+public enum MagicLinkSendGate
+{
+    Allowed,
+    CooldownActive,
+    DailyCapReached
+}
+
+public sealed class CloudMagicLinkService : IDisposable
 {
     public const string Purpose = "8080.cloud.magiclink";
     public const string CloudUserRole = "CloudUser";
     public const string AccountIdClaimType = "account_id";
 
+    public const string DailyEmailCapMessage =
+        "Sign-in emails are temporarily at daily capacity. Try again tomorrow at 00:00 UTC, or self-host free with Docker.";
+
+    public const string BatchFullMessage =
+        "Today's early-access registration batch is full. Try again tomorrow at 00:00 UTC, or self-host free with Docker.";
+
     public static readonly TimeSpan DefaultLifetime = TimeSpan.FromMinutes(15);
 
-    private readonly ITimeLimitedDataProtector _protector = dataProtectionProvider
-        .CreateProtector(Purpose)
-        .ToTimeLimitedDataProtector();
+    private readonly ITimeLimitedDataProtector _protector;
+    private readonly CloudAbuseOptions _abuseOptions;
+    private readonly TimeProvider _timeProvider;
+    private readonly MemoryCache _cooldownCache = new(new MemoryCacheOptions { SizeLimit = 10_000 });
+    private readonly Lock _sync = new();
+    private DateOnly _currentDayUtc;
+    private int _dailySent;
+
+    public CloudMagicLinkService(
+        IDataProtectionProvider dataProtectionProvider,
+        IOptions<CloudAbuseOptions>? abuseOptions = null,
+        TimeProvider? timeProvider = null)
+    {
+        _protector = dataProtectionProvider
+            .CreateProtector(Purpose)
+            .ToTimeLimitedDataProtector();
+        _abuseOptions = abuseOptions?.Value ?? new CloudAbuseOptions();
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        _currentDayUtc = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+    }
+
+    public MagicLinkSendGate TryReserveEmailSend(string email)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        var now = _timeProvider.GetUtcNow();
+
+        lock (_sync)
+        {
+            var today = DateOnly.FromDateTime(now.UtcDateTime);
+            if (today != _currentDayUtc)
+            {
+                _currentDayUtc = today;
+                _dailySent = 0;
+            }
+
+            if (_cooldownCache.TryGetValue(normalized, out DateTimeOffset expiresAt) && expiresAt > now)
+            {
+                return MagicLinkSendGate.CooldownActive;
+            }
+
+            if (_abuseOptions.MaxDailyEmails > 0 && _dailySent >= _abuseOptions.MaxDailyEmails)
+            {
+                return MagicLinkSendGate.DailyCapReached;
+            }
+
+            _dailySent++;
+            if (_abuseOptions.EmailCooldownSeconds > 0)
+            {
+                var expiry = now.AddSeconds(_abuseOptions.EmailCooldownSeconds);
+                _cooldownCache.Set(normalized, expiry, new MemoryCacheEntryOptions
+                {
+                    Size = 1,
+                    AbsoluteExpiration = expiry
+                });
+            }
+
+            return MagicLinkSendGate.Allowed;
+        }
+    }
+
+    public static async Task<bool> CanRegisterOrSignInAsync(
+        AppDbContext db,
+        string normalizedEmail,
+        CloudAbuseOptions options,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        var exists = await db.Accounts.AsNoTracking()
+            .AnyAsync(a => a.Email.ToLower() == normalizedEmail, ct);
+        if (exists)
+        {
+            return true;
+        }
+
+        if (options.MaxTotalAccounts > 0)
+        {
+            var total = await db.Accounts.AsNoTracking().CountAsync(ct);
+            if (total >= options.MaxTotalAccounts)
+            {
+                return false;
+            }
+        }
+
+        if (options.MaxNewAccountsPerDay > 0)
+        {
+            var dayStart = new DateTimeOffset(nowUtc.UtcDateTime.Date, TimeSpan.Zero);
+            var todayCount = await db.Accounts.AsNoTracking()
+                .CountAsync(a => a.CreatedAt >= dayStart, ct);
+            if (todayCount >= options.MaxNewAccountsPerDay)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public void Dispose() => _cooldownCache.Dispose();
 
     public string CreateToken(string email, Guid? claimEndpointId = null, TimeSpan? lifetime = null)
     {

@@ -50,6 +50,7 @@ public sealed class PostgresFixture : IAsyncLifetime
                 builder.UseSetting("EIGHTY80_PADDLE_WEBHOOK_SECRET", PaddleWebhookSecret);
                 builder.UseSetting("EIGHTY80_PADDLE_PRO_PRICE_IDS", "pri_pro_monthly");
                 builder.UseSetting("EIGHTY80_PADDLE_TEAM_PRICE_IDS", "pri_team_monthly");
+                builder.UseSetting("EIGHTY80_ANON_ENDPOINT_HOURLY_LIMIT", "1000");
 
                 // Test-only overrides so Notify Webhook channel can target local Kestrel (127.0.0.1 HTTP)
                 builder.ConfigureTestServices(services =>

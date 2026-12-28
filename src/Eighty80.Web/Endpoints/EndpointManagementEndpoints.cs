@@ -24,7 +24,8 @@ public static class EndpointManagementEndpoints
 {
     public static IEndpointRouteBuilder MapEndpointManagementEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/v1/endpoints", HandleCreateEndpointAsync);
+        app.MapPost("/api/v1/endpoints", HandleCreateEndpointAsync)
+            .RequireRateLimiting("anon_endpoint_create");
         app.MapPost("/e/{id:guid}/session", HandleExchangeSessionAsync);
         app.MapPost("/api/v1/endpoints/{id:guid}/session", HandleExchangeSessionAsync);
         return app;

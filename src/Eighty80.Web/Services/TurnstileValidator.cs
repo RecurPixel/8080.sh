@@ -20,7 +20,8 @@ public sealed class TurnstileValidator(HttpClient httpClient, TurnstileOptions o
     public async Task<TurnstileValidationResult> ValidateAsync(
         string? token,
         string? remoteIp,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? expectedAction = null)
     {
         if (!IsEnabled)
         {
@@ -51,7 +52,7 @@ public sealed class TurnstileValidator(HttpClient httpClient, TurnstileOptions o
             }
 
             var json = await resp.Content.ReadAsStringAsync(ct);
-            return ValidateSiteVerifyJson(json, options.ExpectedAction, options.ExpectedHostname);
+            return ValidateSiteVerifyJson(json, expectedAction ?? options.ExpectedAction, options.ExpectedHostname);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {

@@ -32,6 +32,7 @@ public sealed class PostgresOutboxWorker(
     IServiceScopeFactory scopeFactory,
     IDecisionEngineResolver engineResolver,
     DecisionCircuitBreaker circuitBreaker,
+    DailyAiTokenBudget dailyAiBudget,
     BurstFloodSummarizer burstSummarizer,
     DestinationDispatcher destinationDispatcher,
     IOutboxEnqueuer outboxEnqueuer,
@@ -226,6 +227,7 @@ public sealed class PostgresOutboxWorker(
         }
 
         var isByok = byok is not null || providerKey.Equals(OpenAiCompatDecisionEngine.Key, StringComparison.OrdinalIgnoreCase);
+        var isManaged = DailyAiTokenBudget.IsManagedProvider(providerKey, isByok);
         var breakerKey = DecisionCircuitBreaker.GetBreakerKey(providerKey, endpoint.Id, isByok);
 
         float? score = null;
@@ -235,7 +237,14 @@ public sealed class PostgresOutboxWorker(
         bool recoveredFromOpen = false;
         string aiProviderUsed = providerKey;
 
-        if (!circuitBreaker.TryAcquireCall(breakerKey, out _))
+        if (isManaged && !dailyAiBudget.HasBudget())
+        {
+            logger.LogWarning("Daily managed AI token budget reached; routing event {EventId} in degraded mode.", webhookEvent.Id);
+            route = circuitBreaker.TryAllowDegradedUnscored(endpoint.Id)
+                ? EventRoute.Unscored
+                : EventRoute.Held;
+        }
+        else if (!circuitBreaker.TryAcquireCall(breakerKey, out _))
         {
             route = circuitBreaker.TryAllowDegradedUnscored(endpoint.Id)
                 ? EventRoute.Unscored
@@ -251,6 +260,10 @@ public sealed class PostgresOutboxWorker(
             decisionMs = result.LatencyMs;
             tokensIn = result.TokensIn;
             aiProviderUsed = result.ModelId;
+            if (isManaged)
+            {
+                dailyAiBudget.RecordTokens(result.TokensIn);
+            }
 
             if (result.Degraded || result.Score is null)
             {

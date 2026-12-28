@@ -14,15 +14,24 @@ public sealed class EarlyAccessModel(
     AppDbContext db,
     EndpointSessionService sessionService,
     IOptions<EditionOptions> editionOptions,
+    IOptions<CloudAbuseOptions> abuseOptions,
     CloudMagicLinkService magicLinkService,
     IMagicLinkEmailSender emailSender,
+    TurnstileOptions turnstileOptions,
+    TurnstileValidator turnstileValidator,
+    TimeProvider timeProvider,
     IConfiguration configuration) : PageModel
 {
     public bool Submitted { get; private set; }
     public bool MagicLinkSent { get; private set; }
+    public string? MagicLinkNotice { get; private set; }
     public string? ConfirmedEmail { get; private set; }
     public int ClaimedEndpoints { get; private set; }
     public string? ErrorMessage { get; private set; }
+    public bool TurnstileEnabled => editionOptions.Value.IsCloud &&
+        !string.IsNullOrWhiteSpace(turnstileOptions.SiteKey) &&
+        !string.IsNullOrWhiteSpace(turnstileOptions.SecretKey);
+    public string? TurnstileSiteKey => turnstileOptions.SiteKey;
 
     public void OnGet()
     {
@@ -30,10 +39,33 @@ public sealed class EarlyAccessModel(
 
     public async Task<IActionResult> OnPostAsync([FromForm] string? email, CancellationToken ct)
     {
+        if (editionOptions.Value.IsCloud)
+        {
+            var token = Request.Form["cf-turnstile-response"].FirstOrDefault();
+            var tv = await turnstileValidator.ValidateAsync(
+                token,
+                HttpContext.Connection.RemoteIpAddress?.ToString(),
+                ct,
+                expectedAction: "early_access");
+            if (!tv.IsValid)
+            {
+                ErrorMessage = tv.Error ?? "Verification challenge failed.";
+                return Page();
+            }
+        }
+
         var normalized = email?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(normalized) || !normalized.Contains('@') || normalized.Length > 254)
         {
             ErrorMessage = "Enter a valid email address.";
+            return Page();
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (editionOptions.Value.IsCloud &&
+            !await CloudMagicLinkService.CanRegisterOrSignInAsync(db, normalized, abuseOptions.Value, now, ct))
+        {
+            ErrorMessage = CloudMagicLinkService.BatchFullMessage;
             return Page();
         }
 
@@ -49,7 +81,7 @@ public sealed class EarlyAccessModel(
                 Email = normalized,
                 PlanTier = "free",
                 MonthlyQuota = 500,
-                CreatedAt = DateTimeOffset.UtcNow
+                CreatedAt = now
             };
             db.Accounts.Add(account);
             await db.SaveChangesAsync(ct);
@@ -69,13 +101,25 @@ public sealed class EarlyAccessModel(
 
         if (editionOptions.Value.IsCloud)
         {
-            var token = magicLinkService.CreateToken(normalized, null);
-            var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
-                HttpContext.Request,
-                token,
-                configuration["EIGHTY80_PUBLIC_URL"]);
-            await emailSender.SendMagicLinkAsync(normalized, magicUrl, ct);
-            MagicLinkSent = true;
+            var gate = magicLinkService.TryReserveEmailSend(normalized);
+            if (gate == MagicLinkSendGate.Allowed)
+            {
+                var token = magicLinkService.CreateToken(normalized, null);
+                var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
+                    HttpContext.Request,
+                    token,
+                    configuration["EIGHTY80_PUBLIC_URL"]);
+                await emailSender.SendMagicLinkAsync(normalized, magicUrl, ct);
+                MagicLinkSent = true;
+            }
+            else if (gate == MagicLinkSendGate.CooldownActive)
+            {
+                MagicLinkSent = true;
+            }
+            else
+            {
+                MagicLinkNotice = CloudMagicLinkService.DailyEmailCapMessage;
+            }
         }
 
         Submitted = true;

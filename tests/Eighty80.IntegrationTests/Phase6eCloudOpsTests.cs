@@ -195,12 +195,23 @@ public sealed class Phase6eCloudOpsTests(PostgresFixture fixture)
                  c.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
 
         // 5. /ops renders 200 with accurate metrics, breaker states, accounts, and ZERO raw webhook payloads
+        long expectedTokensIn;
+        using (var scope = opsFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var since24h = DateTimeOffset.UtcNow.AddHours(-24);
+            expectedTokensIn = await db.Events.AsNoTracking()
+                .Where(e => e.ReceivedAt >= since24h)
+                .SumAsync(e => (long?)e.TokensIn) ?? 0L;
+        }
+
+        Assert.True(expectedTokensIn >= 420);
         var opsResp = await client.GetAsync("/ops");
         Assert.Equal(HttpStatusCode.OK, opsResp.StatusCode);
         var opsHtml = await opsResp.Content.ReadAsStringAsync();
         Assert.Contains(freeEmail, opsHtml);
         Assert.Contains(proEmail, opsHtml);
-        Assert.Contains("420", opsHtml);
+        Assert.Contains(expectedTokensIn.ToString(), opsHtml);
         Assert.Contains("clef_flash", opsHtml);
         Assert.Contains("jev", opsHtml);
         Assert.DoesNotContain("do_not_expose_in_ops_payload", opsHtml);

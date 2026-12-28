@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace Eighty80.Web.Endpoints;
 
-public sealed record SignInRequest(string? Email);
+public sealed record SignInRequest(string? Email, string? TurnstileToken = null);
 
 public static class CloudAuthEndpoints
 {
@@ -30,11 +30,14 @@ public static class CloudAuthEndpoints
         HttpContext httpContext,
         AppDbContext db,
         IOptions<EditionOptions> editionOptions,
+        IOptions<CloudAbuseOptions> abuseOptions,
         EndpointSessionService sessionService,
         CloudMagicLinkService magicLinkService,
         IMagicLinkEmailSender emailSender,
+        TurnstileValidator turnstile,
         IAntiforgery antiforgery,
         IConfiguration configuration,
+        TimeProvider timeProvider,
         CancellationToken ct)
     {
         if (!editionOptions.Value.IsCloud)
@@ -52,11 +55,13 @@ public static class CloudAuthEndpoints
         }
 
         string? email = null;
+        string? turnstileToken = null;
         var isForm = httpContext.Request.HasFormContentType;
         if (isForm)
         {
             var form = await httpContext.Request.ReadFormAsync(ct);
             email = form["email"].FirstOrDefault();
+            turnstileToken = form["cf-turnstile-response"].FirstOrDefault();
         }
         else
         {
@@ -64,11 +69,24 @@ public static class CloudAuthEndpoints
             {
                 var body = await httpContext.Request.ReadFromJsonAsync<SignInRequest>(cancellationToken: ct);
                 email = body?.Email;
+                turnstileToken = body?.TurnstileToken;
             }
             catch
             {
                 return Results.BadRequest(new { error = "Invalid sign-in payload." });
             }
+        }
+
+        var tv = await turnstile.ValidateAsync(
+            turnstileToken,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            ct,
+            expectedAction: "signin");
+        if (!tv.IsValid)
+        {
+            return isForm
+                ? Results.Redirect("/signin?error=challenge")
+                : Results.BadRequest(new { error = tv.Error ?? "Verification challenge failed." });
         }
 
         var normalized = email?.Trim().ToLowerInvariant();
@@ -79,23 +97,42 @@ public static class CloudAuthEndpoints
                 : Results.BadRequest(new { error = "Enter a valid email address." });
         }
 
-        Guid? claimEndpointId = null;
-        var authorizedIds = await sessionService.GetAuthorizedEndpointIdsFromCookiesAsync(httpContext, db, ct);
-        if (authorizedIds.Count > 0)
+        var now = timeProvider.GetUtcNow();
+        if (!await CloudMagicLinkService.CanRegisterOrSignInAsync(db, normalized, abuseOptions.Value, now, ct))
         {
-            claimEndpointId = await db.Endpoints.AsNoTracking()
-                .Where(e => authorizedIds.Contains(e.Id) && e.AccountId == null)
-                .Select(e => (Guid?)e.Id)
-                .FirstOrDefaultAsync(ct);
+            return isForm
+                ? Results.Redirect("/signin?error=batch_full")
+                : Results.Json(new { error = CloudMagicLinkService.BatchFullMessage }, statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var token = magicLinkService.CreateToken(normalized, claimEndpointId);
-        var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
-            httpContext.Request,
-            token,
-            configuration["EIGHTY80_PUBLIC_URL"]);
+        var gate = magicLinkService.TryReserveEmailSend(normalized);
+        if (gate == MagicLinkSendGate.DailyCapReached)
+        {
+            return isForm
+                ? Results.Redirect("/signin?error=capacity")
+                : Results.Json(new { error = CloudMagicLinkService.DailyEmailCapMessage }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
 
-        await emailSender.SendMagicLinkAsync(normalized, magicUrl, ct);
+        if (gate == MagicLinkSendGate.Allowed)
+        {
+            Guid? claimEndpointId = null;
+            var authorizedIds = await sessionService.GetAuthorizedEndpointIdsFromCookiesAsync(httpContext, db, ct);
+            if (authorizedIds.Count > 0)
+            {
+                claimEndpointId = await db.Endpoints.AsNoTracking()
+                    .Where(e => authorizedIds.Contains(e.Id) && e.AccountId == null)
+                    .Select(e => (Guid?)e.Id)
+                    .FirstOrDefaultAsync(ct);
+            }
+
+            var token = magicLinkService.CreateToken(normalized, claimEndpointId);
+            var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
+                httpContext.Request,
+                token,
+                configuration["EIGHTY80_PUBLIC_URL"]);
+
+            await emailSender.SendMagicLinkAsync(normalized, magicUrl, ct);
+        }
 
         return isForm
             ? Results.Redirect("/signin?sent=1")
@@ -107,6 +144,7 @@ public static class CloudAuthEndpoints
         HttpContext httpContext,
         AppDbContext db,
         IOptions<EditionOptions> editionOptions,
+        IOptions<CloudAbuseOptions> abuseOptions,
         CloudMagicLinkService magicLinkService,
         TimeProvider timeProvider,
         CancellationToken ct)
@@ -128,6 +166,11 @@ public static class CloudAuthEndpoints
 
         if (account is null)
         {
+            if (!await CloudMagicLinkService.CanRegisterOrSignInAsync(db, payload.Email, abuseOptions.Value, now, ct))
+            {
+                return Results.Redirect("/signin?error=batch_full");
+            }
+
             account = new Account
             {
                 Id = Guid.CreateVersion7(),

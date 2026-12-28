@@ -36,6 +36,7 @@ public static class IngestEndpoints
         IAnalyticsCollector analyticsCollector,
         IEventStreamBroadcaster broadcaster,
         IOptions<EditionOptions> editionOptions,
+        IOptions<CloudAbuseOptions> abuseOptions,
         TimeProvider timeProvider,
         CancellationToken ct)
     {
@@ -168,6 +169,15 @@ public static class IngestEndpoints
                     ct);
 
                 if (!quota.Allowed)
+                {
+                    route = EventRoute.Held;
+                }
+            }
+            else if (editionOptions.Value.IsCloud && !endpointRow.AccountId.HasValue && abuseOptions.Value.AnonEventCap > 0)
+            {
+                var scoredCount = await db.Events.AsNoTracking()
+                    .CountAsync(e => e.EndpointId == endpointRow.Id && e.Route != EventRoute.Held, ct);
+                if (scoredCount >= abuseOptions.Value.AnonEventCap)
                 {
                     route = EventRoute.Held;
                 }
