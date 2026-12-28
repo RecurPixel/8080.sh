@@ -187,4 +187,51 @@ public sealed class Phase6gSeoTests(PostgresFixture fixture)
             }
         }
     }
+
+    [Fact]
+    public async Task ErrorPages_RenderThemedHtml_WithExactStatusCodes_And_NeverRewriteApi()
+    {
+        using var client = fixture.Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        // 1. Unknown browser GET route -> 404 with themed HTML, exact message, noindex & CSP nonce
+        var missingResp = await client.GetAsync("/does-not-exist");
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+        var missingHtml = await missingResp.Content.ReadAsStringAsync();
+        Assert.Contains("Nothing listening on this route.", missingHtml);
+        Assert.Contains("GET /does-not-exist", missingHtml);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex, nofollow\" />", missingHtml);
+        Assert.Contains("<header", missingHtml);
+        Assert.Contains("<footer", missingHtml);
+        var csp = string.Join(" ", missingResp.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("'nonce-", csp);
+        Assert.DoesNotContain("unsafe-inline", csp);
+
+        // 2. Unconfigured Cloud /ops -> 404 with themed HTML
+        var opsResp = await client.GetAsync("/ops");
+        Assert.Equal(HttpStatusCode.NotFound, opsResp.StatusCode);
+        Assert.Contains("Nothing listening on this route.", await opsResp.Content.ReadAsStringAsync());
+
+        // 3. Direct error views for 500, 403, 410, 429
+        var expected = new[]
+        {
+            (500, "Our wire crossed—not yours."),
+            (403, "Wrong badge for this door."),
+            (410, "This 24h sandbox already packed up."),
+            (429, "Easy there—burst limiter tripped.")
+        };
+        foreach (var (code, heading) in expected)
+        {
+            var r = await client.GetAsync($"/error/{code}");
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+            Assert.Contains(heading, WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync()));
+        }
+
+        // 4. API / ingest POST routes stay JSON (never rewritten to HTML)
+        var apiResp = await client.PostAsync("/in/unknown_token_xyz", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.NotFound, apiResp.StatusCode);
+        Assert.Equal("application/json", apiResp.Content.Headers.ContentType?.MediaType);
+    }
 }

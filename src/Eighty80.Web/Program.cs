@@ -375,8 +375,6 @@ if ((editionOptions.IsSelfHosted && localAdminAuth.UsedPlaintextPassword) ||
 
 // ForwardedHeaders MUST run before RateLimiter
 app.UseForwardedHeaders();
-app.UseRateLimiter();
-
 app.UseMiddleware<CspNonceMiddleware>();
 app.UseStaticFiles();
 
@@ -389,9 +387,15 @@ app.UseWhen(
            !ctx.Request.Path.StartsWithSegments("/healthz") &&
            !ctx.Request.Path.StartsWithSegments("/readyz") &&
            !ctx.Request.Path.StartsWithSegments("/admin/notify") &&
-           !ctx.Request.Path.StartsWithSegments("/ops") &&
            !ctx.Request.Path.StartsWithSegments("/e"),
-    branch => branch.UseStatusCodePagesWithReExecute("/error/{0}"));
+    branch =>
+    {
+        branch.UseExceptionHandler("/error/500");
+        branch.UseStatusCodePagesWithReExecute("/error/{0}");
+    });
+
+app.UseRouting();
+app.UseRateLimiter();
 
 if (editionOptions.IsCloud)
 {
