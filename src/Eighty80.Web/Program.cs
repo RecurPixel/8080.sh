@@ -122,7 +122,9 @@ builder.Services.Configure<HostOptions>(options =>
 // 5. ForwardedHeaders + RateLimiter (429 Too Many Requests, never default 503)
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    ForwardedHeadersConfigurator.Configure(
+        options,
+        builder.Configuration["EIGHTY80_TRUSTED_PROXY_NETWORKS"]);
 });
 
 builder.Services.AddRateLimiter(options =>

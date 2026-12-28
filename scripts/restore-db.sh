@@ -14,8 +14,9 @@ fi
 
 PG_USER="${POSTGRES_USER:-eighty80}"
 PG_DB="${POSTGRES_DB:-eighty80}"
+PG_CONTAINER="${PG_CONTAINER-eighty80-postgres-1}"
 
-if [[ -n "${PG_CONTAINER:-}" ]]; then
+if [[ -n "${PG_CONTAINER}" ]]; then
   docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD:-}" "$PG_CONTAINER" \
     pg_restore --clean --if-exists --no-owner --no-privileges -U "$PG_USER" -d "$PG_DB" < "$DUMP_FILE"
 else

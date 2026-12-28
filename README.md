@@ -16,16 +16,16 @@ docker compose -f docker-compose.selfhosted.yml up -d
 
 The container runs as non-root UID `1654` on port `8080`, applies EF Core migrations automatically when `EIGHTY80_AUTO_MIGRATE=true`, and exposes:
 
+- `/healthz` and `/readyz` — liveness and PostgreSQL readiness checks
+- `/login` — single-admin local sign-in (`HttpOnly; SameSite=Strict` cookie)
+- `/admin/endpoints` — create and manage local endpoints
+- `/admin/notify` — `RecurPixel.Notify` delivery log dashboard (Admin-only)
+
 To pull the pre-built multi-arch image (`linux/amd64`, `linux/arm64`) instead of building from source:
 
 ```bash
 docker pull ghcr.io/recurpixel/8080:latest
 ```
-
-- `/healthz` and `/readyz` — liveness and PostgreSQL readiness checks
-- `/login` — single-admin local sign-in (`HttpOnly; SameSite=Strict` cookie)
-- `/admin/endpoints` — create and manage local endpoints
-- `/admin/notify` — `RecurPixel.Notify` delivery log dashboard (Admin-only)
 
 To run a local Ollama model alongside the stack:
 
@@ -49,7 +49,8 @@ Verified on raw bytes (`ArrayPool<byte>.Shared`, 256 KB limit, zero-LOH) with `C
 Registered dynamically via `RecurPixel.Notify v0.4.0` parameterless `Add*Channel()` overloads (no static credentials required):
 
 - `webhook`, `slack`, `discord`, `teams`, `telegram`, `googlechat`, `pagerduty`, `ntfy`, `pushover`
-- Plus `GET /feed/{feedToken}.json` (JSON Feed 1.1 with weak ETag / `304 Not Modified`, capped under 100 KB)
+- Plus `GET /feed/{feedToken}.json` (JSON Feed 1.1 with weak ETag / `304 Not Modified`, capped under 100 KB; supports `?route=forwarded|review|quarantined|unscored|all` and `?since=<iso8601>`)
+- Plus filtered export at `GET /e/{id}/events/export?format=json|csv`
 
 ### Decision AI Providers (5)
 Pure `HttpClient` + `System.Text.Json` adapters (zero vendor SDKs):
@@ -66,11 +67,28 @@ Pure `HttpClient` + `System.Text.Json` adapters (zero vendor SDKs):
 |---|---|---|
 | Anonymous endpoints | 24h TTL (`#token` cookie exchange) | No expiry |
 | Monthly quota | Atomic Postgres UPSERT (`account_usage_monthly`) | Unlimited |
+| Abuse & spend caps | `50` anon scored events, `3/hr` anon endpoint limit, daily email & AI token caps | Unlimited |
 | Billing | Paddle v2 webhook (`POST /api/v1/billing/paddle/webhook`) | Disabled (`404`) |
-| Admin auth | External / role policy | Local `/login` + cookie |
+| User / admin auth | Passwordless Magic Link (`/signin`, `/my/endpoints`) + optional read-only operator (`/ops`, `/ops/login`, `/admin/notify`) | Local `/login` + `/admin/endpoints` + `/admin/notify` |
 | DataProtection keys | PostgreSQL (`DataProtectionKeys`) | FileSystem (`/app/keys`, encrypted with master key) |
 | Auto-migrate on boot | `false` default | `true` default |
 | Local `ollama` provider | Disabled | Enabled |
+
+## Production Deployment & Operations
+
+- **Cloud Compose (`docker-compose.cloud.yml`)** binds strictly to `127.0.0.1:${EIGHTY80_PORT:-8080}:8080` so traffic must pass through your reverse proxy.
+- **Reverse proxy (`deploy/Caddyfile`)** handles auto-HTTPS, disables buffering on `/e/*/stream` (`flush_interval -1`) for live SSE, and forwards `X-Forwarded-For` / `X-Forwarded-Proto`. Includes a commented block for preserving real client IPs behind Cloudflare's proxy (`CF-Connecting-IP`).
+- **Trusted proxy CIDRs (`EIGHTY80_TRUSTED_PROXY_NETWORKS`)** uses .NET 10 `KnownIPNetworks` so Docker bridge NAT headers are trusted only from configured proxy CIDRs (leave empty when exposed without a proxy). Set `EIGHTY80_PUBLIC_URL=https://your-domain` for `__Secure-` cookies and canonical links.
+- **Backups & restores** (default `PG_CONTAINER=eighty80-postgres-1`, matching `name: eighty80`; set `PG_CONTAINER=""` to run local `pg_dump`/`pg_restore`):
+  ```bash
+  ./scripts/backup-db.sh
+  ./scripts/restore-db.sh backups/eighty80-<timestamp>.dump
+  ```
+  Always back up `EIGHTY80_MASTER_KEY` and `/app/keys` alongside database dumps.
+- **Verification scripts**:
+  - `./scripts/verify-ollama.sh` — boots the `--profile ollama` sidecar and smoke-tests scoring
+  - `./scripts/run-live-eval.sh` — runs the opt-in live Cloudflare Clef-Flash evaluation harness
+  - `./scripts/test-live-channels.sh` — sends live alerts to any configured `LIVE_*` outbound channels in `.env`
 
 ## Local Development
 

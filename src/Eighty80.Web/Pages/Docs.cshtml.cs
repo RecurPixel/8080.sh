@@ -193,44 +193,57 @@ public sealed class DocsModel : PageModel
         new(
             "feed",
             "JSON Feed 1.1",
-            "Private JSON Feed 1.1",
-            "Consume forwarded, review, and unscored events from any feed reader with weak ETags and 304 Not Modified support. Capped under 100 KB per response.",
-            "GET /feed/{feedToken}.json · If-None-Match: W/\"...\"",
-            "Content-Type: application/feed+json; charset=utf-8 · Cache-Control: private, must-revalidate · custom metadata under _x8080",
+            "Private JSON Feed 1.1 & Export",
+            "Consume forwarded, review, quarantined, or unscored events from any feed reader with weak ETags and 304 Not Modified support. Capped under 100 KB per response. Authenticated dashboards also expose JSON/CSV downloads.",
+            "GET /feed/{feedToken}.json[?route=forwarded|review|quarantined|unscored|all][&since=<iso8601>] · GET /e/{id}/events/export?format=json|csv",
+            "Content-Type: application/feed+json; charset=utf-8 · Cache-Control: private, must-revalidate · distinct weak ETag per filter · custom metadata under _x8080",
             ["_x8080.score", "_x8080.route", "_x8080.rule_version", "_x8080.source_label", "_x8080.received_at", "_x8080.ai_provider"],
             [
                 "Subscribe without Slack/Discord credentials.",
                 "Poll cheaply every minute using If-None-Match.",
-                "Rotate the feed token anytime from /e/{id}/settings."
+                "Pull dropped events via ?route=quarantined or export JSON/CSV."
             ],
-            "Fetch private JSON Feed",
+            "Fetch private JSON Feed & exports",
             """
             curl -i https://<host>/feed/<feed_token>.json
 
+            # Filter by route and timestamp:
+            curl -i "https://<host>/feed/<feed_token>.json?route=quarantined&since=2026-12-28T00:00:00Z"
+
             # Subsequent poll with weak ETag:
             curl -i -H 'If-None-Match: W/"<etag>"' https://<host>/feed/<feed_token>.json
+
+            # Download JSON or CSV export (with endpoint session cookie):
+            curl -OJ "https://<host>/e/<endpoint_id>/events/export?format=csv&route=all"
             """),
         new(
             "self-hosting",
             "Self-Hosting",
             "Self-Hosting with Docker + Ollama or Clef-Flash",
-            "Run 8080.sh on a 512 MB–1 GB VPS with PostgreSQL 17. Runs as non-root UID 1654 with hex-tuned GC limits (DOTNET_GCHeapHardLimit=0xC800000 = 200 MiB) and encrypted on-disk DataProtection keys.",
-            "EIGHTY80_EDITION=SelfHosted · EIGHTY80_MASTER_KEY=<32-byte base64>",
-            "AI options: Clef-Flash (EIGHTY80_CF_ACCOUNT_ID + EIGHTY80_CF_API_TOKEN), TypeSafe Jev (EIGHTY80_JEV_API_KEY), OpenRouter/BYOK (EIGHTY80_OPENAI_API_KEY + EIGHTY80_OPENAI_BASE_URL), local Ollama (--profile ollama), or deterministic rules.",
-            ["EIGHTY80_AUTO_MIGRATE=true (default)", "EIGHTY80_KEY_RING_PATH=/app/keys", "EIGHTY80_ADMIN_EMAIL / EIGHTY80_ADMIN_PASSWORD"],
+            "Run 8080.sh on a 512 MB–1 GB VPS with PostgreSQL 17 using the pre-built multi-arch image (ghcr.io/recurpixel/8080:latest) or local build. Runs as non-root UID 1654 with hex-tuned GC limits (DOTNET_GCHeapHardLimit=0xC800000 = 200 MiB) and encrypted on-disk DataProtection keys.",
+            "EIGHTY80_EDITION=SelfHosted · EIGHTY80_MASTER_KEY=<32-byte base64> · EIGHTY80_PUBLIC_URL=https://<host>",
+            "AI options: Clef-Flash (EIGHTY80_CF_ACCOUNT_ID + EIGHTY80_CF_API_TOKEN), TypeSafe Jev (EIGHTY80_JEV_API_KEY), OpenRouter/BYOK (EIGHTY80_OPENAI_API_KEY + EIGHTY80_OPENAI_BASE_URL), local Ollama (--profile ollama), or deterministic rules. Behind a reverse proxy, set EIGHTY80_TRUSTED_PROXY_NETWORKS and use deploy/Caddyfile (flush_interval -1 for SSE).",
+            ["EIGHTY80_AUTO_MIGRATE=true (default)", "EIGHTY80_KEY_RING_PATH=/app/keys", "EIGHTY80_ALLOW_HTTP_DESTINATIONS=false", "EIGHTY80_ADMIN_EMAIL / EIGHTY80_ADMIN_PASSWORD"],
             [
                 "Keep webhook payloads inside your own VPC.",
                 "Use Ollama locally with zero outbound model calls.",
-                "Inspect deliveries via /admin/endpoints and /admin/notify."
+                "Back up Postgres + EIGHTY80_MASTER_KEY with ./scripts/backup-db.sh."
             ],
-            "Launch with Docker Compose",
+            "Launch, proxy, and back up",
             """
+            # Pre-built multi-arch image (linux/amd64, linux/arm64):
+            docker pull ghcr.io/recurpixel/8080:latest
+
             cp .env.example .env
             # Generate 32-byte master key: openssl rand -base64 32
             docker compose -f docker-compose.selfhosted.yml up -d
 
             # With optional local Ollama sidecar:
             docker compose -f docker-compose.selfhosted.yml --profile ollama up -d
+
+            # Back up / restore Postgres (defaults to PG_CONTAINER=eighty80-postgres-1):
+            ./scripts/backup-db.sh
+            ./scripts/restore-db.sh backups/eighty80-<timestamp>.dump
             """)
     ];
 
