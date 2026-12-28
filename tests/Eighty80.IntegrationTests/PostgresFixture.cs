@@ -1,8 +1,15 @@
 using System.Security.Cryptography;
 using Eighty80.Application.Options;
+using Eighty80.Infrastructure.Outbox;
 using Eighty80.Infrastructure.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using RecurPixel.Notify;
+using RecurPixel.Notify.Channels;
+using RecurPixel.Notify.Configuration;
 using Testcontainers.PostgreSql;
 
 namespace Eighty80.IntegrationTests;
@@ -34,6 +41,33 @@ public sealed class PostgresFixture : IAsyncLifetime
                 builder.UseSetting(SecretProtectorOptions.MasterKeyEnvVar, MasterKeyBase64);
                 builder.UseSetting("EIGHTY80_AUTO_MIGRATE", "true");
                 builder.UseSetting("EIGHTY80_PAYLOAD_RETENTION_DAYS", "2");
+
+                // Test-only overrides so Notify Webhook channel can target local Kestrel (127.0.0.1 HTTP)
+                builder.ConfigureTestServices(services =>
+                {
+                    var toRemove = services
+                        .Where(d =>
+                            (d.IsKeyedService && d.ServiceKey as string == "webhook:default" && d.ServiceType == typeof(INotificationChannel)) ||
+                            d.ServiceType == typeof(IConfigureOptions<WebhookOptions>))
+                        .ToList();
+                    foreach (var d in toRemove)
+                    {
+                        services.Remove(d);
+                    }
+
+                    services.AddWebhookChannel(new WebhookOptions
+                    {
+                        AllowDynamicOverrides = true,
+                        AllowPrivateNetworks = true,
+                        AllowHttp = true
+                    });
+                    services.PostConfigure<OutboxWorkerOptions>(opts =>
+                    {
+                        opts.PollIntervalMs = 100;
+                        opts.BackoffScheduleSeconds = [1, 1, 1, 1];
+                        opts.AnalyticsFlushIntervalSeconds = 60; // tests flush explicitly for determinism
+                    });
+                });
             });
     }
 

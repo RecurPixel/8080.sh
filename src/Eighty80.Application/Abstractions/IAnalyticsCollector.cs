@@ -5,6 +5,10 @@ namespace Eighty80.Application.Abstractions;
 public interface IAnalyticsCollector
 {
     void Record(AnalyticsSample sample);
+
+    void RecordDeliveryFailure(Guid endpointId, DateTimeOffset occurredAtUtc);
+
+    Task FlushAsync(CancellationToken ct = default);
 }
 
 public sealed record AnalyticsSample(
@@ -15,4 +19,5 @@ public sealed record AnalyticsSample(
     int? DecisionMs,
     bool DeliveryFailed = false,
     bool FeedbackFalsePositive = false,
-    bool FeedbackFalseNegative = false);
+    bool FeedbackFalseNegative = false,
+    bool IncrementTotalIn = true);

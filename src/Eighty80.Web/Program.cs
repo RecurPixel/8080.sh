@@ -7,6 +7,7 @@ using Eighty80.Infrastructure.DependencyInjection;
 using Eighty80.Infrastructure.Health;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Infrastructure.Security;
+using Eighty80.Web.Endpoints;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -156,6 +157,10 @@ app.MapHealthChecks("/readyz", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("ready")
 });
+
+// Phase 2 core ingest & synchronous destination test endpoints
+app.MapIngestEndpoints();
+app.MapDestinationTestEndpoints();
 
 app.Run();
 

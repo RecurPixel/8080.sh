@@ -12,9 +12,11 @@ public sealed record HmacVerificationRequest(
     ReadOnlyMemory<byte> RawBody,
     string? Secret,
     IReadOnlyDictionary<string, string> Headers,
-    DateTimeOffset NowUtc);
+    DateTimeOffset NowUtc,
+    int ReplayWindowSeconds = 300);
 
 public sealed record HmacVerificationResult(
     bool IsValid,
     string? IdempotencyKey,
-    string? Error);
+    string? Error,
+    bool IsPing = false);

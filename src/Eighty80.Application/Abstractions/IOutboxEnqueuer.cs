@@ -15,6 +15,6 @@ public interface IOutboxEnqueuer
 
     Task<Guid> EnqueueBurstDigestAsync(
         Guid endpointId,
-        Guid destinationId,
+        Guid? destinationId = null,
         CancellationToken ct = default);
 }
