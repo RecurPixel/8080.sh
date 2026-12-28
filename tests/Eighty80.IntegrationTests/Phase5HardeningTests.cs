@@ -309,10 +309,9 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
             AllowAutoRedirect = false
         });
 
-        // Unauthenticated browser GET /admin/notify redirects to /login instead of blank 401
-        var notifyRedirect = await client.GetAsync("/admin/notify");
-        Assert.Equal(HttpStatusCode.Redirect, notifyRedirect.StatusCode);
-        Assert.Contains("/login?ReturnUrl=", notifyRedirect.Headers.Location?.ToString());
+        // Cloud edition returns 404 directly on /admin/notify (local admin login is disabled)
+        var notifyResp = await client.GetAsync("/admin/notify");
+        Assert.Equal(HttpStatusCode.NotFound, notifyResp.StatusCode);
 
         // Create endpoint & exchange session cookie
         var createResp = await client.PostAsJsonAsync("/api/v1/endpoints", new

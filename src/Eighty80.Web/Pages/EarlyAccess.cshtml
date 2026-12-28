@@ -21,6 +21,10 @@
             {
                 <p class="mt-1 text-text-2">Linked @Model.ClaimedEndpoints active endpoint(s) to your account and removed their 24h expiration.</p>
             }
+            @if (Model.MagicLinkSent)
+            {
+                <p class="mt-1 text-text-2">We also sent a 15-minute sign-in link to your email so you can open your endpoints from any device.</p>
+            }
         </div>
     }
     else

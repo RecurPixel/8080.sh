@@ -98,6 +98,15 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("signin", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // 6. DataProtection key ring persistence + at-rest encryption
@@ -135,16 +144,29 @@ else
         });
 }
 
-// 7. Authentication & Admin policy for /admin/notify, /admin/endpoints, and /_design
+// 7. Edition-aware Authentication & Authorization policies
 var useHttpsCookies = builder.Configuration["EIGHTY80_PUBLIC_URL"]?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true;
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.Cookie.Name = useHttpsCookies ? "__Secure-8080_admin" : "8080_admin";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.Cookie.SecurePolicy = useHttpsCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
-        options.LoginPath = "/login";
+
+        if (editionOptions.IsCloud)
+        {
+            options.Cookie.Name = useHttpsCookies ? "__Secure-8080_user" : "8080_user";
+            options.LoginPath = "/signin";
+            options.AccessDeniedPath = "/signin";
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.SlidingExpiration = true;
+        }
+        else
+        {
+            options.Cookie.Name = useHttpsCookies ? "__Secure-8080_admin" : "8080_admin";
+            options.LoginPath = "/login";
+        }
+
         options.Events.OnRedirectToLogin = ctx =>
         {
             if (ctx.Request.Path.StartsWithSegments("/api"))
@@ -164,10 +186,28 @@ var localAdminAuth = new LocalAdminAuthService(
     builder.Configuration["EIGHTY80_ADMIN_PASSWORD"]);
 builder.Services.AddSingleton(localAdminAuth);
 
+var smtpOptions = new SmtpOptions
+{
+    Host = builder.Configuration["EIGHTY80_SMTP_HOST"],
+    Port = int.TryParse(builder.Configuration["EIGHTY80_SMTP_PORT"], out var smtpPort) ? smtpPort : 587,
+    User = builder.Configuration["EIGHTY80_SMTP_USER"],
+    Password = builder.Configuration["EIGHTY80_SMTP_PASS"],
+    From = string.IsNullOrWhiteSpace(builder.Configuration["EIGHTY80_SMTP_FROM"])
+        ? "noreply@8080.sh"
+        : builder.Configuration["EIGHTY80_SMTP_FROM"]!,
+    UseSsl = !bool.TryParse(builder.Configuration["EIGHTY80_SMTP_USE_SSL"], out var smtpSsl) || smtpSsl
+};
+builder.Services.AddSingleton(smtpOptions);
+builder.Services.AddSingleton<CloudMagicLinkService>();
+builder.Services.AddSingleton<IMagicLinkEmailSender, SmtpMagicLinkEmailSender>();
+
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Admin", policy => policy
         .RequireAuthenticatedUser()
-        .RequireRole("Admin"));
+        .RequireRole("Admin"))
+    .AddPolicy("CloudUser", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole(CloudMagicLinkService.CloudUserRole));
 
 // 8. Phase 3: Razor Pages, Antiforgery, Session Auth, Feed Cache, Turnstile & Playground Cap
 builder.Services.AddRazorPages();
@@ -252,17 +292,26 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-// Redirect unauthenticated browser GET /admin/notify to /login instead of blank 401
+// In Cloud edition return 404 directly on /admin/notify (local admin login is disabled).
+// In SelfHosted edition redirect unauthenticated browser GET /admin/notify to /login.
 app.Use(async (ctx, next) =>
 {
-    if (HttpMethods.IsGet(ctx.Request.Method) &&
-        ctx.Request.Path.StartsWithSegments("/admin/notify") &&
-        !ctx.Request.Path.StartsWithSegments("/admin/notify/api") &&
-        !(ctx.User.Identity?.IsAuthenticated == true && ctx.User.IsInRole("Admin")))
+    if (ctx.Request.Path.StartsWithSegments("/admin/notify"))
     {
-        var returnUrl = Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString);
-        ctx.Response.Redirect($"/login?ReturnUrl={returnUrl}");
-        return;
+        if (editionOptions.IsCloud)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (HttpMethods.IsGet(ctx.Request.Method) &&
+            !ctx.Request.Path.StartsWithSegments("/admin/notify/api") &&
+            !(ctx.User.Identity?.IsAuthenticated == true && ctx.User.IsInRole("Admin")))
+        {
+            var returnUrl = Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString);
+            ctx.Response.Redirect($"/login?ReturnUrl={returnUrl}");
+            return;
+        }
     }
 
     await next();
@@ -291,6 +340,7 @@ app.MapPlaygroundEndpoints();
 app.MapPaddleWebhookEndpoints();
 app.MapGdprEndpoints();
 app.MapLocalAuthEndpoints();
+app.MapCloudAuthEndpoints();
 
 // Phase 3 Razor Pages
 app.MapRazorPages();

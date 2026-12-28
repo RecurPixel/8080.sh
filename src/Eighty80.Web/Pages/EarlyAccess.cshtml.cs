@@ -1,17 +1,25 @@
+using Eighty80.Application.Options;
 using Eighty80.Domain.Entities;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Web.Security;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Eighty80.Web.Pages;
 
 public sealed class EarlyAccessModel(
     AppDbContext db,
-    EndpointSessionService sessionService) : PageModel
+    EndpointSessionService sessionService,
+    IOptions<EditionOptions> editionOptions,
+    CloudMagicLinkService magicLinkService,
+    IMagicLinkEmailSender emailSender,
+    IConfiguration configuration) : PageModel
 {
     public bool Submitted { get; private set; }
+    public bool MagicLinkSent { get; private set; }
     public string? ConfirmedEmail { get; private set; }
     public int ClaimedEndpoints { get; private set; }
     public string? ErrorMessage { get; private set; }
@@ -57,6 +65,17 @@ public sealed class EarlyAccessModel(
                     .SetProperty(e => e.AccountId, account.Id)
                     .SetProperty(e => e.ExpiresAt, (DateTimeOffset?)null),
                     ct);
+        }
+
+        if (editionOptions.Value.IsCloud)
+        {
+            var token = magicLinkService.CreateToken(normalized, null);
+            var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
+                HttpContext.Request,
+                token,
+                configuration["EIGHTY80_PUBLIC_URL"]);
+            await emailSender.SendMagicLinkAsync(normalized, magicUrl, ct);
+            MagicLinkSent = true;
         }
 
         Submitted = true;

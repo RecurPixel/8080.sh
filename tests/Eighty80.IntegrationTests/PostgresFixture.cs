@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Eighty80.Application.Options;
 using Eighty80.Infrastructure.Outbox;
 using Eighty80.Infrastructure.Security;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,6 +29,8 @@ public sealed class PostgresFixture : IAsyncLifetime
     public string ConnectionString => Container.GetConnectionString();
 
     public string MasterKeyBase64 { get; } = GenerateMasterKey();
+
+    public ConcurrentQueue<(string Email, string Url)> SentMagicLinks { get; } = new();
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
@@ -72,6 +76,7 @@ public sealed class PostgresFixture : IAsyncLifetime
                         opts.BackoffScheduleSeconds = [1, 1, 1, 1];
                         opts.AnalyticsFlushIntervalSeconds = 60; // tests flush explicitly for determinism
                     });
+                    services.AddSingleton<IMagicLinkEmailSender>(new CapturingMagicLinkEmailSender(SentMagicLinks));
                 });
             });
     }
@@ -87,6 +92,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         var key = new byte[32];
         RandomNumberGenerator.Fill(key);
         return Convert.ToBase64String(key);
+    }
+
+    private sealed class CapturingMagicLinkEmailSender(ConcurrentQueue<(string Email, string Url)> sink) : IMagicLinkEmailSender
+    {
+        public Task SendMagicLinkAsync(string recipientEmail, string magicLinkUrl, CancellationToken ct = default)
+        {
+            sink.Enqueue((recipientEmail, magicLinkUrl));
+            return Task.CompletedTask;
+        }
     }
 }
 

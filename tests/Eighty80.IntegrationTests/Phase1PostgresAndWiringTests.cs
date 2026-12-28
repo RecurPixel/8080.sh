@@ -260,11 +260,12 @@ public sealed class Phase1PostgresAndWiringTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, healthz.StatusCode);
         Assert.Equal(HttpStatusCode.OK, readyz.StatusCode);
 
-        // /admin/notify is role-gated (unauthenticated must not be 200 OK)
+        // /admin/notify is disabled (404) in Cloud and role-gated in SelfHosted (must not be 200 OK)
         var adminNotify = await client.GetAsync("/admin/notify");
         Assert.NotEqual(HttpStatusCode.OK, adminNotify.StatusCode);
         HttpStatusCode[] expectedAuthStatuses =
         [
+            HttpStatusCode.NotFound,
             HttpStatusCode.Unauthorized,
             HttpStatusCode.Redirect,
             HttpStatusCode.Forbidden

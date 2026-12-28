@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Eighty80.Application.Options;
 using Eighty80.Infrastructure.Persistence;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -126,6 +127,18 @@ public sealed class EndpointSessionService(
             context.User.IsInRole("Admin"))
         {
             return true;
+        }
+
+        // In Cloud edition, an authenticated CloudUser can access endpoints owned by their account.
+        if (editionOptions.Value.IsCloud &&
+            CloudMagicLinkService.TryGetAccountId(context.User, out var cloudAccountId))
+        {
+            var ownsEndpoint = await db.Endpoints.AsNoTracking()
+                .AnyAsync(e => e.Id == endpointId && e.AccountId == cloudAccountId, ct);
+            if (ownsEndpoint)
+            {
+                return true;
+            }
         }
 
         var cookieName = GetCookieName(context.Request, endpointId);

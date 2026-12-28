@@ -4,6 +4,7 @@ using Eighty80.Domain.Entities;
 using Eighty80.Domain.Enums;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Web.Security;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -96,9 +97,17 @@ public static class EndpointManagementEndpoints
             ? $"ep-{endpointId.ToString("N")[^8..]}"
             : slug.Trim();
 
+        Guid? ownerAccountId = null;
+        if (editionOptions.Value.IsCloud &&
+            CloudMagicLinkService.TryGetAccountId(httpContext.User, out var cloudAccountId))
+        {
+            ownerAccountId = cloudAccountId;
+        }
+
         var endpoint = new Endpoint
         {
             Id = endpointId,
+            AccountId = ownerAccountId,
             Slug = finalSlug,
             IngestTokenHash = EndpointSessionService.ComputeSha256HexLower(ingestToken),
             ManageTokenHash = EndpointSessionService.ComputeSha256HexLower(manageToken),
@@ -111,7 +120,7 @@ public static class EndpointManagementEndpoints
             MaxAlertsPerMin = 10,
             AiProvider = "default",
             ActiveRuleVersion = 1,
-            ExpiresAt = editionOptions.Value.IsCloud ? now.AddHours(24) : null,
+            ExpiresAt = editionOptions.Value.IsCloud && !ownerAccountId.HasValue ? now.AddHours(24) : null,
             CreatedAt = now
         };
 
