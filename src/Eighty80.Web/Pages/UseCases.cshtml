@@ -1,0 +1,44 @@
+@page "/use-cases"
+@model Eighty80.Web.Pages.UseCasesModel
+@{
+    ViewData["Title"] = "Use cases";
+}
+
+<section class="mb-8 max-w-3xl">
+    <p class="font-mono text-xs uppercase tracking-wider text-text-3">Any HTTP POST JSON source</p>
+    <h1 class="mt-2 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Works with every webhook, not just presets</h1>
+    <p class="mt-3 text-sm leading-relaxed text-text-2">
+        8080.sh includes built-in raw-byte HMAC verifiers for 6 common providers, and accepts plain JSON POST payloads from any SaaS tool, alert manager, or internal microservice.
+    </p>
+</section>
+
+<div class="space-y-5">
+    @foreach (var cat in Eighty80.Web.Pages.UseCasesModel.Categories)
+    {
+        <article id="@cat.Id" class="min-w-0 rounded border border-border bg-surface p-5">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
+                <div class="min-w-0">
+                    <h2 class="text-base font-semibold text-text">@cat.Title</h2>
+                    <p class="mt-0.5 font-mono text-xs text-text-3">@cat.Examples</p>
+                </div>
+                @await Html.PartialAsync("_RouteBadge", cat.ExpectedRoute)
+            </div>
+
+            <p class="mt-3 text-xs leading-relaxed text-text-2">@cat.Summary</p>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <div class="min-w-0 space-y-2 text-xs">
+                    <div class="font-medium text-text-2">Plain-English rule / query</div>
+                    <div class="break-words rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@cat.RuleText</div>
+                    <div class="pt-1">
+                        <a href="/#playground" class="font-mono text-accent hover:underline">Test in playground &rarr;</a>
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <div class="mb-1 text-xs font-medium text-text-2">Example payload</div>
+                    <pre class="overflow-x-auto rounded border border-border bg-surface-2 p-3 font-mono text-xs text-text-2">@cat.PayloadJson.Trim()</pre>
+                </div>
+            </div>
+        </article>
+    }
+</div>

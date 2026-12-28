@@ -289,8 +289,8 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
         Assert.DoesNotContain("sk-live-9x8a7b6c5d4e3f2a", secret.GetProperty("cleanedPayload").GetString());
         Assert.True(secret.GetProperty("redactionCount").GetInt32() >= 1);
 
-        // 4. Docs routes return 200 OK with strict CSP nonce (no unsafe-inline)
-        foreach (var path in new[] { "/docs", "/docs/quickstart", "/docs/stripe", "/docs/self-hosting" })
+        // 4. Docs & use-cases routes return 200 OK with strict CSP nonce (no unsafe-inline)
+        foreach (var path in new[] { "/docs", "/docs/quickstart", "/docs/stripe", "/docs/self-hosting", "/use-cases" })
         {
             var resp = await client.GetAsync(path);
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);

@@ -16,6 +16,8 @@ services:
       start_period: 5s
 
   eighty80:
+    # For pre-built multi-arch images (linux/amd64, linux/arm64), replace build with:
+    # image: ghcr.io/recurpixel/8080:latest
     build:
       context: .
       dockerfile: Dockerfile

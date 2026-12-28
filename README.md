@@ -16,6 +16,12 @@ docker compose -f docker-compose.selfhosted.yml up -d
 
 The container runs as non-root UID `1654` on port `8080`, applies EF Core migrations automatically when `EIGHTY80_AUTO_MIGRATE=true`, and exposes:
 
+To pull the pre-built multi-arch image (`linux/amd64`, `linux/arm64`) instead of building from source:
+
+```bash
+docker pull ghcr.io/recurpixel/8080:latest
+```
+
 - `/healthz` and `/readyz` — liveness and PostgreSQL readiness checks
 - `/login` — single-admin local sign-in (`HttpOnly; SameSite=Strict` cookie)
 - `/admin/endpoints` — create and manage local endpoints
@@ -88,3 +94,13 @@ Integration tests start an ephemeral `postgres:17-alpine` container via Testcont
 - **Storage**: Range-partitioned `event_payloads` table rolled forward daily (`today..today+3d`) via Quartz.NET `RAMJobStore`
 - **UI**: Razor Pages, vendored `htmx 2.0.11`, self-hosted IBM Plex Sans/Mono WOFF2, strict CSP nonces (zero `unsafe-inline`), pure server-rendered inline SVG analytics
 - **GC tuning**: `DOTNET_gcServer=0`, `DOTNET_GCConserveMemory=5`, `DOTNET_GCHeapHardLimit=0xC800000` (200 MiB — .NET parses GC heap env vars as hexadecimal)
+
+## License
+
+8080.sh is distributed under the **Functional Source License, Version 1.1, Apache 2.0 Future License (`FSL-1.1-Apache-2.0`)**.
+
+- **Source-available**: free to inspect, modify, and self-host for internal or personal use forever.
+- **No competing hosted SaaS**: you may not offer 8080.sh as a competing managed/hosted commercial product.
+- **Converts to Apache 2.0**: each release converts automatically to the Apache License, Version 2.0 two years after publication.
+
+See [LICENSE](LICENSE) for details.

@@ -1,0 +1,21 @@
+Functional Source License, Version 1.1, Apache 2.0 Future License
+SPDX-License-Identifier: FSL-1.1-Apache-2.0
+
+Copyright 2026 RecurPixel
+
+Licensor: RecurPixel
+Software: 8080.sh
+Change Date: Two (2) years from the release date of each version.
+Change License: Apache License, Version 2.0
+
+Summary (non-binding; canonical license text governs):
+- You may view, copy, modify, redistribute, and self-host this software for
+  non-competing purposes, including internal business and personal use.
+- You may not use this software to provide a competing hosted or managed
+  commercial product or service.
+- On the Change Date (2 years after each version's release), that version
+  automatically converts to the Apache License, Version 2.0.
+
+The canonical, unmodified text of FSL-1.1-Apache-2.0 is published at:
+https://fsl.software/
+https://spdx.org/licenses/FSL-1.1-Apache-2.0.html

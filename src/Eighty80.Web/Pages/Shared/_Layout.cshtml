@@ -36,10 +36,12 @@
                     {
                         <a href="/admin/endpoints" class="hover:text-text">Endpoints</a>
                         <a href="/admin/notify" target="_blank" rel="noopener" class="hover:text-text">Delivery Log</a>
+                        <a href="/use-cases" class="hover:text-text">Use cases</a>
                         <a href="/docs" class="hover:text-text">Docs</a>
                     }
                     else
                     {
+                        <a href="/use-cases" class="hover:text-text">Use cases</a>
                         <a href="/docs" class="hover:text-text">Docs</a>
                         <a href="/status" class="flex items-center gap-1.5 hover:text-text"><span class="status-pulse" aria-hidden="true"></span>Status</a>
                         @if (isSelfHosted)
@@ -70,6 +72,7 @@
                         {
                             <a href="/admin/endpoints" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Endpoints</a>
                             <a href="/admin/notify" target="_blank" rel="noopener" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Delivery Log</a>
+                            <a href="/use-cases" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Use cases</a>
                             <a href="/docs" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Docs</a>
                             <form method="post" action="/logout" class="border-t border-border pt-1">
                                 @Html.AntiForgeryToken()
@@ -78,6 +81,7 @@
                         }
                         else
                         {
+                            <a href="/use-cases" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Use cases</a>
                             <a href="/docs" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Docs</a>
                             <a href="/status" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Status</a>
                             @if (isSelfHosted)
@@ -101,6 +105,7 @@
         <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-text-3 sm:flex-row sm:items-center sm:justify-between">
             <span>@CopyDeck.FooterNote</span>
             <div class="flex gap-4">
+                <a href="/use-cases" class="hover:text-text">Use cases</a>
                 <a href="/docs" class="hover:text-text">Docs</a>
                 <a href="/status" class="hover:text-text">Status</a>
                 <a href="/privacy" class="hover:text-text">Privacy</a>

@@ -34,6 +34,9 @@ RUN /usr/local/bin/tailwindcss \
 
 # --- Runtime stage (non-root UID 1654 / APP_UID) ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+LABEL org.opencontainers.image.source="https://github.com/RecurPixel/8080.sh" \
+      org.opencontainers.image.description="Plain-English webhook filter and reliable notification router on .NET 10 and PostgreSQL 17" \
+      org.opencontainers.image.licenses="FSL-1.1-Apache-2.0"
 WORKDIR /app
 
 RUN mkdir -p /app/keys && chown -R 1654:1654 /app
