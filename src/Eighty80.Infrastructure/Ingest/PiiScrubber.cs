@@ -12,13 +12,25 @@ public sealed partial class PiiScrubber : IPiiScrubber
     public const int MaxJsonDepth = 16;
     public const int MaxStringLength = 2048;
 
+    private static readonly HashSet<string> StripeZeroDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga",
+        "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf"
+    };
+
+    private static readonly string[] StripeAmountFields =
+    [
+        "amount", "amount_due", "amount_paid", "amount_remaining", "amount_refunded"
+    ];
+
     private static readonly IReadOnlyDictionary<SourcePreset, string[]> DefaultAllowlists =
         new Dictionary<SourcePreset, string[]>
         {
             [SourcePreset.Stripe] =
             [
                 "id", "type", "livemode", "data.object.id", "data.object.status",
-                "data.object.amount_due", "data.object.amount", "data.object.currency"
+                "data.object.amount_due", "data.object.amount", "data.object.amount_paid",
+                "data.object.amount_remaining", "data.object.amount_refunded", "data.object.currency"
             ],
             [SourcePreset.GitHub] =
             [
@@ -104,10 +116,57 @@ public sealed partial class PiiScrubber : IPiiScrubber
         if (targetNode is not null)
         {
             targetNode = ScrubNode(targetNode, propertyName: null, ref wasTruncated, ref redactions);
+            if (preset == SourcePreset.Stripe && targetNode is JsonObject rootObj)
+            {
+                EnrichStripeAmounts(rootObj);
+            }
         }
 
         var cleanedJson = targetNode?.ToJsonString() ?? "null";
         return new ScrubResult(cleanedJson, wasTruncated, redactions, sourceLabel, extractedEventId);
+    }
+
+    private static void EnrichStripeAmounts(JsonObject root)
+    {
+        if (root["data"] is not JsonObject dataObj || dataObj["object"] is not JsonObject obj)
+        {
+            return;
+        }
+
+        var currencyRaw = obj["currency"] is JsonValue curVal && curVal.TryGetValue<string>(out var curStr)
+            ? curStr.Trim()
+            : string.Empty;
+        var currency = string.IsNullOrWhiteSpace(currencyRaw) ? "usd" : currencyRaw;
+        var currencyUpper = currency.ToUpperInvariant();
+        var isZeroDecimal = StripeZeroDecimalCurrencies.Contains(currency);
+
+        foreach (var field in StripeAmountFields)
+        {
+            if (obj[field] is not JsonValue numVal)
+            {
+                continue;
+            }
+
+            decimal rawAmount;
+            if (numVal.TryGetValue<long>(out var l))
+            {
+                rawAmount = l;
+            }
+            else if (numVal.TryGetValue<decimal>(out var d))
+            {
+                rawAmount = d;
+            }
+            else
+            {
+                continue;
+            }
+
+            var formatted = isZeroDecimal
+                ? $"{rawAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} {currencyUpper}"
+                : $"{(rawAmount / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} {currencyUpper}";
+
+            obj[$"{field}_formatted"] = formatted;
+        }
     }
 
     public static IReadOnlyList<string> GetDefaultAllowlist(SourcePreset preset) =>

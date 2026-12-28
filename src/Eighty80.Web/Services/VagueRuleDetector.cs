@@ -23,6 +23,14 @@ public static class VagueRuleDetector
         "send everything"
     };
 
+    private static readonly string[] NegationPrefixes =
+    [
+        "do not ",
+        "don't ",
+        "never ",
+        "ignore "
+    ];
+
     public static string? Check(string? ruleText)
     {
         if (string.IsNullOrWhiteSpace(ruleText))
@@ -39,6 +47,14 @@ public static class VagueRuleDetector
         if (VaguePhrases.Contains(trimmed) || trimmed.Length < 12)
         {
             return "Rule looks vague. Name a field, threshold, or event condition (e.g. amount_due >= 5000).";
+        }
+
+        foreach (var prefix in NegationPrefixes)
+        {
+            if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return "Tip: Rules phrased as a positive yes/no question (e.g. 'Did a live payment fail?') score more reliably than negated rules.";
+            }
         }
 
         return null;

@@ -44,6 +44,14 @@ public sealed class DecisionEngineTests
         Assert.Equal(84, cfRes.TokensIn);
         Assert.Contains("/accounts/acct1/ai/run/@cf/cloudflare/clef-flash", cfHandler.LastRequest!.RequestUri!.AbsolutePath);
         Assert.Contains("\"type\":\"noul\"", cfHandler.LastBody);
+        Assert.Contains("untrusted data", cfHandler.LastBody);
+        Assert.Contains("*_formatted", cfHandler.LastBody);
+        Assert.Contains("User rule: Did payment fail?", cfHandler.LastBody);
+
+        var sentryInstructions = SystemOneProtocol.BuildInstructions(new DecisionRequest("Is this fatal?", "{}", "sentry"));
+        Assert.Contains("Decide whether to send an alert", sentryInstructions);
+        Assert.DoesNotContain("*_formatted", sentryInstructions);
+        Assert.EndsWith("User rule: Is this fatal?", sentryInstructions);
 
         var jevHandler = new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {

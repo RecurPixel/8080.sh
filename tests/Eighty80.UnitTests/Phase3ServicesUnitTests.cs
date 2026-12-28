@@ -43,6 +43,9 @@ public sealed class Phase3ServicesUnitTests
         Assert.NotNull(VagueRuleDetector.Check("urgent"));
         Assert.NotNull(VagueRuleDetector.Check(new string('x', 201)));
         Assert.Null(VagueRuleDetector.Check("type == invoice.payment_failed && data.object.amount_due >= 5000"));
+        Assert.Contains("positive yes/no question", VagueRuleDetector.Check("Do not alert on test mode events"));
+        Assert.Contains("positive yes/no question", VagueRuleDetector.Check("Never notify on warnings"));
+        Assert.Contains("positive yes/no question", VagueRuleDetector.Check("Ignore benign logs"));
     }
 
     [Fact]
