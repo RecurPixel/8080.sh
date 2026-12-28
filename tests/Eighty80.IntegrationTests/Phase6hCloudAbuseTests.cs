@@ -96,6 +96,8 @@ public sealed class Phase6hCloudAbuseTests(PostgresFixture fixture)
                 builder.UseSetting("EIGHTY80_EMAIL_COOLDOWN_SECONDS", "120");
                 builder.UseSetting("EIGHTY80_MAX_NEW_ACCOUNTS_PER_DAY", (existingTodayCount + 1).ToString());
                 builder.UseSetting("EIGHTY80_ANON_ENDPOINT_HOURLY_LIMIT", "100");
+                builder.UseSetting("EIGHTY80_NEW_ACCOUNT_PLAN", "early_access");
+                builder.UseSetting("EIGHTY80_NEW_ACCOUNT_QUOTA", "15000");
 
                 builder.ConfigureTestServices(services =>
                 {
@@ -170,6 +172,14 @@ public sealed class Phase6hCloudAbuseTests(PostgresFixture fixture)
         var magicUrl1 = items.Last().Url;
         var magicResp = await client.GetAsync(new Uri(magicUrl1).PathAndQuery);
         Assert.Equal("/my/endpoints", magicResp.Headers.Location?.ToString());
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var createdAcc = await db.Accounts.AsNoTracking().SingleAsync(a => a.Email == newEmail1);
+            Assert.Equal("early_access", createdAcc.PlanTier);
+            Assert.Equal(15000, createdAcc.MonthlyQuota);
+        }
 
         // Use a fresh anonymous browser jar + CSRF token for subsequent requests
         // (step 3 signed in client, which rotates antiforgery binding).

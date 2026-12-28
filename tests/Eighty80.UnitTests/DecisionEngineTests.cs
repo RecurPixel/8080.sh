@@ -50,8 +50,26 @@ public sealed class DecisionEngineTests
 
         var sentryInstructions = SystemOneProtocol.BuildInstructions(new DecisionRequest("Is this fatal?", "{}", "sentry"));
         Assert.Contains("Decide whether to send an alert", sentryInstructions);
+        Assert.Contains("untrusted data", sentryInstructions);
+        Assert.DoesNotContain("do not alert", sentryInstructions, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("*_formatted", sentryInstructions);
         Assert.EndsWith("User rule: Is this fatal?", sentryInstructions);
+
+        foreach (var negRule in new[]
+                 {
+                     "Do not alert on test mode events",
+                     "Don't send low priority alerts",
+                     "Never wake me for healthchecks",
+                     "Ignore staging errors",
+                     "Alert except retries",
+                     "Errors without stacktrace",
+                     "Not a draft issue"
+                 })
+        {
+            var negInstructions = SystemOneProtocol.BuildInstructions(new DecisionRequest(negRule, "{}", "sentry"));
+            Assert.Contains("do not alert", negInstructions, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("untrusted data", negInstructions);
+        }
 
         var jevHandler = new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {

@@ -13,4 +13,6 @@ public sealed class CloudAbuseOptions
     public int AnonEndpointHourlyLimit { get; set; } = 3;
     public int AnonEventCap { get; set; } = 50;
     public long MaxDailyAiTokens { get; set; } = 5_000_000L;
+    public string NewAccountPlan { get; set; } = "free";
+    public int NewAccountQuota { get; set; } = 500;
 }

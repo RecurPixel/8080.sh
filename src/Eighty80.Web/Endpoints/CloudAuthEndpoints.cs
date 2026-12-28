@@ -175,22 +175,27 @@ public static class CloudAuthEndpoints
             {
                 Id = Guid.CreateVersion7(),
                 Email = payload.Email,
-                PlanTier = "free",
-                MonthlyQuota = 500,
+                PlanTier = string.IsNullOrWhiteSpace(abuseOptions.Value.NewAccountPlan) ? "free" : abuseOptions.Value.NewAccountPlan.Trim(),
+                MonthlyQuota = abuseOptions.Value.NewAccountQuota > 0 ? abuseOptions.Value.NewAccountQuota : 500,
                 CreatedAt = now
             };
             db.Accounts.Add(account);
             await db.SaveChangesAsync(ct);
         }
 
+        var claimedEndpointId = (Guid?)null;
         if (payload.ClaimEndpointId.HasValue)
         {
-            await db.Endpoints
+            var claimedRows = await db.Endpoints
                 .Where(e => e.Id == payload.ClaimEndpointId.Value && e.AccountId == null)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(e => e.AccountId, account.Id)
                     .SetProperty(e => e.ExpiresAt, (DateTimeOffset?)null),
                     ct);
+            if (claimedRows > 0)
+            {
+                claimedEndpointId = payload.ClaimEndpointId.Value;
+            }
         }
 
         var claims = new[]
@@ -212,7 +217,9 @@ public static class CloudAuthEndpoints
                 ExpiresUtc = now.AddDays(30)
             });
 
-        return Results.Redirect("/my/endpoints");
+        return claimedEndpointId.HasValue
+            ? Results.Redirect($"/e/{claimedEndpointId.Value:D}?saved=1")
+            : Results.Redirect("/my/endpoints");
     }
 
     private static async Task<IResult> HandleSignOutAsync(

@@ -81,7 +81,13 @@ var cloudAbuseOptions = new CloudAbuseOptions
         : 50,
     MaxDailyAiTokens = long.TryParse(builder.Configuration["EIGHTY80_MAX_DAILY_AI_TOKENS"], out var maxTok) && maxTok >= 0
         ? maxTok
-        : 5_000_000L
+        : 5_000_000L,
+    NewAccountPlan = string.IsNullOrWhiteSpace(builder.Configuration["EIGHTY80_NEW_ACCOUNT_PLAN"])
+        ? "free"
+        : builder.Configuration["EIGHTY80_NEW_ACCOUNT_PLAN"]!.Trim(),
+    NewAccountQuota = int.TryParse(builder.Configuration["EIGHTY80_NEW_ACCOUNT_QUOTA"], out var newAccQuota) && newAccQuota > 0
+        ? newAccQuota
+        : 500
 };
 builder.Services.Configure<CloudAbuseOptions>(opts =>
 {
@@ -92,6 +98,8 @@ builder.Services.Configure<CloudAbuseOptions>(opts =>
     opts.AnonEndpointHourlyLimit = cloudAbuseOptions.AnonEndpointHourlyLimit;
     opts.AnonEventCap = cloudAbuseOptions.AnonEventCap;
     opts.MaxDailyAiTokens = cloudAbuseOptions.MaxDailyAiTokens;
+    opts.NewAccountPlan = cloudAbuseOptions.NewAccountPlan;
+    opts.NewAccountQuota = cloudAbuseOptions.NewAccountQuota;
 });
 
 // 2. Parse and validate master key (fails fast in non-Development if missing or invalid)

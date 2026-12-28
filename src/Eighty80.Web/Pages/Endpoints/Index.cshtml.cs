@@ -35,6 +35,7 @@ public sealed class EndpointIndexModel(
     public int TodayForwarded { get; private set; }
     public int TodayQuarantined { get; private set; }
     public bool IsWizardMode => Destinations.Count == 0 && RecentEvents.Count == 0;
+    public bool ShowAnonymousSaveBanner => editionOptions.Value.IsCloud && Endpoint.ExpiresAt.HasValue;
     public string? StatusMessage { get; private set; }
     public string? ErrorMessage { get; private set; }
     public string? InitialIngestUrl { get; private set; }
@@ -59,6 +60,11 @@ public sealed class EndpointIndexModel(
         }
 
         await LoadAsync(id, ct);
+        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
+        {
+            StatusMessage = "Saved permanently under your account.";
+        }
+
         return Page();
     }
 
@@ -113,6 +119,11 @@ public sealed class EndpointIndexModel(
         await db.SaveChangesAsync(ct);
         StatusMessage = $"Saved Rule v{nextVersion}.";
         await LoadAsync(id, ct);
+        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
+        {
+            StatusMessage = "Saved permanently under your account.";
+        }
+
         return Page();
     }
 
@@ -168,6 +179,11 @@ public sealed class EndpointIndexModel(
 
         StatusMessage = $"Added {parsedChannel} destination.";
         await LoadAsync(id, ct);
+        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
+        {
+            StatusMessage = "Saved permanently under your account.";
+        }
+
         return Page();
     }
 
@@ -197,6 +213,11 @@ public sealed class EndpointIndexModel(
         }
 
         await LoadAsync(id, ct);
+        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
+        {
+            StatusMessage = "Saved permanently under your account.";
+        }
+
         return Page();
     }
 
@@ -242,7 +263,9 @@ public sealed class EndpointIndexModel(
             Banners.Add(("warn", "Endpoint is paused. Incoming webhooks are accepted and stored as Held without scoring or delivery."));
         }
 
-        if (Endpoint.ExpiresAt.HasValue && Endpoint.ExpiresAt.Value - DateTimeOffset.UtcNow < TimeSpan.FromHours(6))
+        if (!ShowAnonymousSaveBanner &&
+            Endpoint.ExpiresAt.HasValue &&
+            Endpoint.ExpiresAt.Value - DateTimeOffset.UtcNow < TimeSpan.FromHours(6))
         {
             var hrs = Math.Max(0, (int)(Endpoint.ExpiresAt.Value - DateTimeOffset.UtcNow).TotalHours);
             Banners.Add(("info", $"Anonymous sandbox expires in ~{hrs}h ({Endpoint.ExpiresAt.Value.ToUniversalTime():u})."));

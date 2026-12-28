@@ -30,6 +30,21 @@
 
 @await Html.PartialAsync("_StatusBanners", Model.Banners)
 
+@if (Model.ShowAnonymousSaveBanner)
+{
+    <div class="banner-info mb-4 flex flex-wrap items-center justify-between gap-3 rounded border px-3 py-2.5 text-xs">
+        <div class="min-w-0">
+            <span class="font-medium text-text">Temporary 24h endpoint</span>
+            <span class="text-text-2"> · expires @Model.Endpoint.ExpiresAt!.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'"). Enter your email to save it permanently.</span>
+        </div>
+        <form method="post" action="/signin" class="flex flex-wrap items-center gap-2">
+            @Html.AntiForgeryToken()
+            <input name="email" type="email" required aria-label="Email address to save endpoint" placeholder="you@company.com" class="w-48 rounded border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text" />
+            <button type="submit" class="btn-primary rounded px-3 py-1 font-medium">Save permanently</button>
+        </form>
+    </div>
+}
+
 @if (!string.IsNullOrWhiteSpace(Model.InitialIngestUrl))
 {
     <div class="mb-4 space-y-2 rounded border border-accent bg-surface p-4 shadow-sm">

@@ -79,8 +79,8 @@ public sealed class EarlyAccessModel(
             {
                 Id = Guid.CreateVersion7(),
                 Email = normalized,
-                PlanTier = "free",
-                MonthlyQuota = 500,
+                PlanTier = string.IsNullOrWhiteSpace(abuseOptions.Value.NewAccountPlan) ? "free" : abuseOptions.Value.NewAccountPlan.Trim(),
+                MonthlyQuota = abuseOptions.Value.NewAccountQuota > 0 ? abuseOptions.Value.NewAccountQuota : 500,
                 CreatedAt = now
             };
             db.Accounts.Add(account);

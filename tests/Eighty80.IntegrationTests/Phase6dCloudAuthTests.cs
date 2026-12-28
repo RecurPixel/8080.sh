@@ -118,6 +118,11 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
         var manageA = created.GetProperty("manageToken").GetString()!;
         Assert.Equal(HttpStatusCode.OK, (await browser.PostAsJsonAsync($"/e/{epAId}/session", new { token = manageA })).StatusCode);
 
+        // Anonymous Cloud /e/{id} displays inline "Save permanently" form posting to /signin
+        var anonDashHtml = await browser.GetStringAsync($"/e/{epAId}");
+        Assert.Contains("Save permanently", anonDashHtml);
+        Assert.Contains("action=\"/signin\"", anonDashHtml);
+
         // 3. GET /signin -> 200; POST /signin without CSRF -> 400
         var signinGet = await browser.GetAsync("/signin");
         Assert.Equal(HttpStatusCode.OK, signinGet.StatusCode);
@@ -168,17 +173,22 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
             Assert.Equal(otherAccountId, epB.AccountId); // ownership unchanged!
         }
 
-        // 7. Follow the real magic link -> sets HttpOnly; SameSite=Strict 8080_user cookie, claims Endpoint A
+        // 7. Follow the real magic link -> sets HttpOnly; SameSite=Strict 8080_user cookie, claims Endpoint A,
+        //    and redirects straight back to /e/{epAId}?saved=1 with green confirmation banner
         var magicPathAndQuery = new Uri(sent.Url).PathAndQuery;
         var magicResp = await browser.GetAsync(magicPathAndQuery);
         Assert.Equal(HttpStatusCode.Redirect, magicResp.StatusCode);
-        Assert.Equal("/my/endpoints", magicResp.Headers.Location?.ToString());
+        Assert.Equal($"/e/{epAId:D}?saved=1", magicResp.Headers.Location?.ToString());
         Assert.Contains(magicResp.Headers.GetValues("Set-Cookie"),
             c => c.StartsWith("8080_user=", StringComparison.Ordinal) &&
                  c.Contains("httponly", StringComparison.OrdinalIgnoreCase) &&
                  c.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
 
         var userCookiePair = ExtractCookieValue(magicResp, "8080_user");
+
+        var savedDashHtml = await browser.GetStringAsync($"/e/{epAId:D}?saved=1");
+        Assert.Contains("Saved permanently under your account.", savedDashHtml);
+        Assert.DoesNotContain("Save permanently", savedDashHtml);
 
         using (var scope = factory.Services.CreateScope())
         {
