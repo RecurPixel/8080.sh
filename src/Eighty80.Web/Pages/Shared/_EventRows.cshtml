@@ -1,0 +1,24 @@
+@model (Guid EndpointId, IReadOnlyList<WebhookEvent> Events, float ReviewFloor, float Threshold)
+@if (Model.Events.Count == 0)
+{
+    <tr>
+        <td colspan="5" class="py-6 text-center text-xs text-text-3">No events match the current filter.</td>
+    </tr>
+}
+else
+{
+    foreach (var ev in Model.Events)
+    {
+        <tr class="cursor-pointer text-xs"
+            data-drawer-trigger="true"
+            hx-get="/e/@Model.EndpointId/events/@ev.Id"
+            hx-target="#event-drawer-body"
+            hx-swap="innerHTML">
+            <td class="font-mono tabular-nums text-text-2">@ev.ReceivedAt.ToUniversalTime().ToString("MM-dd HH:mm:ss")</td>
+            <td class="font-mono text-text">@ev.SourceLabel</td>
+            <td>@await Html.PartialAsync("_RouteBadge", ev.Route)</td>
+            <td>@await Html.PartialAsync("_ScoreMeter", (ev.Score, Model.ReviewFloor, Model.Threshold))</td>
+            <td class="font-mono text-text-3">@(ev.Feedback ?? "—")</td>
+        </tr>
+    }
+}

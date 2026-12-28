@@ -1,0 +1,51 @@
+@page "/e/{id:guid}/analytics"
+@model Eighty80.Web.Pages.Endpoints.EndpointAnalyticsModel
+@if (Model.UnauthorizedView)
+{
+    Layout = null;
+    @await Html.PartialAsync("_InvalidManageLink", Model.EndpointId)
+    return;
+}
+@{
+    ViewData["Title"] = $"Analytics · {Model.Endpoint.Slug}";
+}
+
+@await Html.PartialAsync("_EndpointNav", (Model.Endpoint.Id, "analytics", Model.Endpoint.Slug, Model.Endpoint.Status))
+
+<div class="mb-6 grid gap-3 sm:grid-cols-4">
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Noise reduction (30d)</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.NoiseReductionPercent.ToString("0.0")%</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Avg decision latency</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.AvgDecisionMs.ToString("0.0") ms</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Total ingested</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.TotalIn</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Feedback (FP / FN)</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.FeedbackFp / @Model.Summary.FeedbackFn</div>
+    </div>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded border border-border bg-surface p-4">
+        <h2 class="mb-3 text-sm font-semibold text-text">Score distribution (0.0–1.0)</h2>
+        @Html.Raw(Model.HistogramSvg)
+        <p class="mt-2 text-xs text-text-3">Green bars meet threshold (@Model.Endpoint.Threshold.ToString("0.00")); amber sit above review floor (@Model.Endpoint.ReviewFloor.ToString("0.00")); gray are quarantined.</p>
+    </section>
+
+    <section class="rounded border border-border bg-surface p-4">
+        <h2 class="mb-3 text-sm font-semibold text-text">Route breakdown</h2>
+        @Html.Raw(Model.RouteBreakdownSvg)
+        <dl class="mt-4 grid grid-cols-2 gap-2 text-xs font-mono text-text-2">
+            <div>Failed deliveries: <span class="text-danger tabular-nums">@Model.Summary.FailedDeliveries</span></div>
+            <div>Scored count: <span class="text-text tabular-nums">@Model.Summary.ScoredCnt</span></div>
+            <div>Should have sent (FN): <span class="text-review tabular-nums">@Model.Summary.FeedbackFn</span></div>
+            <div>Correctly dropped (FP): <span class="text-forwarded tabular-nums">@Model.Summary.FeedbackFp</span></div>
+        </dl>
+    </section>
+</div>

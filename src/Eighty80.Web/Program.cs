@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
+using System.Threading.RateLimiting;
 using Eighty80.Application.Abstractions;
 using Eighty80.Application.Options;
 using Eighty80.Domain.Enums;
@@ -8,11 +9,14 @@ using Eighty80.Infrastructure.Health;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Infrastructure.Security;
 using Eighty80.Web.Endpoints;
+using Eighty80.Web.Security;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using RecurPixel.Notify;
@@ -67,6 +71,15 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("playground", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // 6. DataProtection key ring persistence + at-rest encryption
@@ -111,7 +124,34 @@ builder.Services.AddAuthorizationBuilder()
         .RequireAuthenticatedUser()
         .RequireRole("Admin"));
 
-// 8. OpenTelemetry (tracing + metrics) with child HTTP span suppression under RecurPixel.Notify
+// 8. Phase 3: Razor Pages, Antiforgery, Session Auth, Feed Cache, Turnstile & Playground Cap
+builder.Services.AddRazorPages();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
+builder.Services.AddSingleton<EndpointSessionService>();
+builder.Services.AddSingleton<FeedTokenNegativeCache>();
+
+var turnstileOptions = new TurnstileOptions
+{
+    SiteKey = builder.Configuration["EIGHTY80_TURNSTILE_SITE_KEY"],
+    SecretKey = builder.Configuration["EIGHTY80_TURNSTILE_SECRET_KEY"],
+    ExpectedHostname = builder.Configuration["EIGHTY80_TURNSTILE_HOSTNAME"],
+    ExpectedAction = builder.Configuration["EIGHTY80_TURNSTILE_ACTION"] ?? "playground_run"
+};
+builder.Services.AddSingleton(turnstileOptions);
+builder.Services.AddHttpClient<TurnstileValidator>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+
+var dailyPlaygroundCap = int.TryParse(builder.Configuration["EIGHTY80_PLAYGROUND_DAILY_CAP"], out var capVal)
+    ? capVal
+    : 2000;
+builder.Services.AddSingleton(sp => new PlaygroundSpendCap(sp.GetRequiredService<TimeProvider>(), dailyPlaygroundCap));
+
+// 9. OpenTelemetry (tracing + metrics) with child HTTP span suppression under RecurPixel.Notify
 builder.Services.AddOpenTelemetry()
     .WithTracing(tracing => tracing
         .AddAspNetCoreInstrumentation()
@@ -126,7 +166,7 @@ builder.Services.AddOpenTelemetry()
         .AddHttpClientInstrumentation()
         .AddRecurPixelNotifyInstrumentation());
 
-// 9. Health checks (/healthz liveness, /readyz PostgreSQL readiness)
+// 10. Health checks (/healthz liveness, /readyz PostgreSQL readiness)
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseReadinessHealthCheck>("postgres", tags: ["ready"]);
 
@@ -142,8 +182,23 @@ if (secretProtectorOptions.IsEphemeralDevelopmentKey)
 app.UseForwardedHeaders();
 app.UseRateLimiter();
 
+app.UseMiddleware<CspNonceMiddleware>();
+app.UseStaticFiles();
+
+// Friendly error pages for browser HTML routes only (never rewrite API/ingest/feed/health/admin)
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/in") &&
+           !ctx.Request.Path.StartsWithSegments("/api") &&
+           !ctx.Request.Path.StartsWithSegments("/feed") &&
+           !ctx.Request.Path.StartsWithSegments("/healthz") &&
+           !ctx.Request.Path.StartsWithSegments("/readyz") &&
+           !ctx.Request.Path.StartsWithSegments("/admin/notify") &&
+           !ctx.Request.Path.StartsWithSegments("/e"),
+    branch => branch.UseStatusCodePagesWithReExecute("/error/{0}"));
+
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
 
 // Role-gated RecurPixel.Notify dashboard mounted at /admin/notify
 app.UseNotifyDashboard();
@@ -158,9 +213,16 @@ app.MapHealthChecks("/readyz", new HealthCheckOptions
     Predicate = check => check.Tags.Contains("ready")
 });
 
-// Phase 2 core ingest & synchronous destination test endpoints
+// Phase 2 & 3 Minimal API endpoints
 app.MapIngestEndpoints();
 app.MapDestinationTestEndpoints();
+app.MapEndpointManagementEndpoints();
+app.MapSseEndpoints();
+app.MapFeedEndpoints();
+app.MapPlaygroundEndpoints();
+
+// Phase 3 Razor Pages
+app.MapRazorPages();
 
 app.Run();
 

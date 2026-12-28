@@ -1,0 +1,5 @@
+@model (float? Score, float ReviewFloor, float Threshold)
+<div class="flex items-center gap-2">
+    @Html.Raw(SvgAnalyticsRenderer.RenderScoreMeterSvg(Model.Score, Model.ReviewFloor, Model.Threshold))
+    <span class="font-mono text-xs tabular-nums text-text-2">@(Model.Score.HasValue ? Model.Score.Value.ToString("0.00") : "—")</span>
+</div>

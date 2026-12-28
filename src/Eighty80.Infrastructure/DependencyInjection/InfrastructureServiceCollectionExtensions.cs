@@ -7,6 +7,7 @@ using Eighty80.Infrastructure.Jobs;
 using Eighty80.Infrastructure.Outbox;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Infrastructure.Security;
+using Eighty80.Infrastructure.Streaming;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,6 +95,7 @@ public static class InfrastructureServiceCollectionExtensions
         // Phase 2: Outbox Worker, Burst Summarizer, Destination Dispatcher & Batch Analytics
         services.Configure<OutboxWorkerOptions>(_ => { });
         services.AddSingleton<IOutboxEnqueuer, PostgresOutboxEnqueuer>();
+        services.AddSingleton<IEventStreamBroadcaster, EventStreamBroadcaster>();
         services.AddSingleton<BurstFloodSummarizer>();
         services.AddSingleton<DestinationDispatcher>();
         services.AddSingleton<IAnalyticsCollector, BatchAnalyticsCollector>();

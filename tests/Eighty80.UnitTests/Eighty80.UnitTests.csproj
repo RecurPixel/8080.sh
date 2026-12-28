@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\src\Eighty80.Domain\Eighty80.Domain.csproj" />
     <ProjectReference Include="..\..\src\Eighty80.Application\Eighty80.Application.csproj" />
     <ProjectReference Include="..\..\src\Eighty80.Infrastructure\Eighty80.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Eighty80.Web\Eighty80.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

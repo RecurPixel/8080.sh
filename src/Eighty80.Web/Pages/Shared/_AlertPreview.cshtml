@@ -1,0 +1,8 @@
+@model (string Subject, string Body)
+<div class="rounded border border-border bg-surface p-3 text-xs">
+    <div class="mb-1 flex items-center justify-between border-b border-border pb-1">
+        <span class="font-semibold text-text">@Model.Subject</span>
+        <span class="font-mono text-text-3">Alert preview</span>
+    </div>
+    <pre class="whitespace-pre-wrap font-mono text-text-2">@Model.Body</pre>
+</div>

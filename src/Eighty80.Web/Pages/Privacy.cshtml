@@ -1,0 +1,10 @@
+@page "/privacy"
+@{
+    ViewData["Title"] = "Privacy";
+}
+<article class="max-w-2xl space-y-4 rounded border border-border bg-surface p-6 text-xs leading-relaxed text-text-2">
+    <h1 class="text-xl font-semibold text-text">Privacy</h1>
+    <p>8080.sh verifies HMAC signatures on raw bytes, strips allowlisted fields, and runs a 4-stage PII scrubber (secret keys, inline tokens, URL query secrets, Luhn card numbers, emails) before any payload is sent to a Decision AI provider.</p>
+    <p>Cleaned payloads live in daily-partitioned PostgreSQL tables and are dropped after 48 hours via DROP TABLE in Cloud mode. Event metadata rows are kept for 30 days. Secrets are encrypted at rest with AES-256-GCM bound to row-level AAD.</p>
+    <p>Manage, ingest, and feed tokens are stored solely as SHA-256 hashes. Deleting an endpoint cascades immediately through all associated rules, destinations, events, and outbox jobs.</p>
+</article>

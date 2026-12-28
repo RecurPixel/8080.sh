@@ -1,0 +1,14 @@
+@model (string Json, bool Truncated)
+<div class="json-viewer overflow-x-auto rounded border border-border bg-surface-2 p-3 font-mono text-xs text-text">
+    @if (Model.Truncated)
+    {
+        <div class="mb-2 border-b border-border pb-1 text-review">Truncated: oversized string value trimmed before scrubbing.</div>
+    }
+    <pre>@{
+        var lines = (Model.Json ?? "{}").Split('\n');
+        foreach (var line in lines)
+        {
+            <span class="json-line">@line</span>
+        }
+    }</pre>
+</div>

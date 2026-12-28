@@ -1,5 +1,6 @@
 using Eighty80.Infrastructure.Outbox;
 using Eighty80.Infrastructure.Persistence;
+using Eighty80.Web.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eighty80.Web.Endpoints;
@@ -17,10 +18,17 @@ public static class DestinationTestEndpoints
     private static async Task<IResult> HandleTestAsync(
         Guid id,
         TestDestinationRequest? request,
+        HttpContext httpContext,
+        EndpointSessionService sessionService,
         AppDbContext db,
         DestinationDispatcher dispatcher,
         CancellationToken ct)
     {
+        if (!await sessionService.IsApiAuthorizedAsync(httpContext, id, db, ct))
+        {
+            return Results.Unauthorized();
+        }
+
         var endpoint = await db.Endpoints.AsNoTracking()
             .SingleOrDefaultAsync(e => e.Id == id, ct);
 

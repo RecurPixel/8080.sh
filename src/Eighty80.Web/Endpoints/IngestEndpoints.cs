@@ -34,6 +34,7 @@ public static class IngestEndpoints
         ISecretProtector secretProtector,
         IQuotaService quotaService,
         IAnalyticsCollector analyticsCollector,
+        IEventStreamBroadcaster broadcaster,
         IOptions<EditionOptions> editionOptions,
         TimeProvider timeProvider,
         CancellationToken ct)
@@ -235,6 +236,14 @@ public static class IngestEndpoints
                     DecisionMs: null,
                     IncrementTotalIn: true));
             }
+
+            broadcaster.Publish(new EventStreamMessage(
+                eventId,
+                endpointRow.Id,
+                sourceLabel,
+                route,
+                Score: null,
+                nowUtc));
 
             return Results.Accepted(value: new
             {

@@ -216,11 +216,12 @@ public sealed class Phase2EndToEndTests(PostgresFixture fixture)
             (path, _) => path == "/hook-404" ? 404 : 200);
         await using var _ = receiver;
 
+        var manageToken = $"mng_{Guid.NewGuid():N}";
         var endpoint = new Endpoint
         {
             Slug = $"ap-{Guid.NewGuid():N}"[..16],
             IngestTokenHash = Sha256HexLower($"ing_{Guid.NewGuid():N}"),
-            ManageTokenHash = Sha256HexLower($"mng_{Guid.NewGuid():N}"),
+            ManageTokenHash = Sha256HexLower(manageToken),
             FeedTokenHash = Sha256HexLower($"fed_{Guid.NewGuid():N}"),
             SourcePreset = SourcePreset.Generic,
             AiProvider = "rules",
@@ -307,10 +308,13 @@ public sealed class Phase2EndToEndTests(PostgresFixture fixture)
             });
         }
 
-        // Synchronous test alert hits destOk and returns 200 success
-        var testResp = await client.PostAsJsonAsync(
-            $"/api/v1/endpoints/{endpoint.Id}/destinations/test",
-            new { destinationId = destOk.Id });
+        // Synchronous test alert hits destOk and returns 200 success (authorized with X-Manage-Token)
+        var testReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/endpoints/{endpoint.Id}/destinations/test")
+        {
+            Content = JsonContent.Create(new { destinationId = destOk.Id })
+        };
+        testReq.Headers.Add("X-Manage-Token", manageToken);
+        var testResp = await client.SendAsync(testReq);
         Assert.Equal(HttpStatusCode.OK, testResp.StatusCode);
         var testJson = await testResp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(testJson.GetProperty("success").GetBoolean());

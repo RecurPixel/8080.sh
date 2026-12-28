@@ -1,0 +1,16 @@
+@model EventRoute
+@{
+    var (cls, icon, label) = Model switch
+    {
+        EventRoute.Forwarded => ("route-badge-forwarded", "→", "Forwarded"),
+        EventRoute.Review => ("route-badge-review", "?", "Review"),
+        EventRoute.Quarantined => ("route-badge-quarantined", "×", "Quarantined"),
+        EventRoute.Unscored => ("route-badge-unscored", "!", "Unscored"),
+        EventRoute.Held => ("route-badge-held", "‖", "Held"),
+        _ => ("route-badge-pending", "·", "Pending")
+    };
+}
+<span class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs @cls">
+    <span aria-hidden="true">@icon</span>
+    <span>@label</span>
+</span>

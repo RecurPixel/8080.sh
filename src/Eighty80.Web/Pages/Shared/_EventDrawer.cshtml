@@ -1,0 +1,88 @@
+@model (Guid EndpointId, WebhookEvent Event, string? CleanedPayload, string? RuleText, float ReviewFloor, float Threshold, IReadOnlyList<OutboxJob> Deliveries)
+<div class="space-y-5 text-xs">
+    <div class="flex items-start justify-between border-b border-border pb-3">
+        <div>
+            <div class="font-mono text-sm font-semibold text-text">@Model.Event.SourceLabel</div>
+            <div class="mt-0.5 font-mono text-text-3">@Model.Event.Id · Rule v@Model.Event.RuleVersion</div>
+        </div>
+        <button type="button" data-drawer-close class="rounded border border-border px-2 py-1 text-text-2 hover:text-text" aria-label="Close detail drawer">Esc</button>
+    </div>
+
+    <div class="space-y-2 rounded border border-border bg-surface-2 p-3">
+        <div class="flex items-center justify-between">
+            <span class="font-medium text-text-2">Route</span>
+            @await Html.PartialAsync("_RouteBadge", Model.Event.Route)
+        </div>
+        <div class="flex items-center justify-between">
+            <span class="font-medium text-text-2">Score</span>
+            @await Html.PartialAsync("_ScoreMeter", (Model.Event.Score, Model.ReviewFloor, Model.Threshold))
+        </div>
+        <div class="flex items-center justify-between font-mono text-text-3">
+            <span>Provider</span>
+            <span>@(Model.Event.AiProviderUsed ?? "—") (@(Model.Event.DecisionMs?.ToString() ?? "—") ms)</span>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.RuleText))
+    {
+        <div>
+            <h3 class="mb-1 font-medium text-text-2">Rule v@Model.Event.RuleVersion</h3>
+            <div class="rounded border border-border bg-surface p-2 font-mono text-text">@Model.RuleText</div>
+        </div>
+    }
+
+    <div>
+        <h3 class="mb-1 font-medium text-text-2">Feedback</h3>
+        <div class="flex gap-2">
+            <form method="post" hx-post="/e/@Model.EndpointId/events/@Model.Event.Id/feedback" hx-target="#event-drawer-body" hx-swap="innerHTML">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="feedback" value="should_have_sent" />
+                <button type="submit" class="rounded border px-2.5 py-1 font-medium @(Model.Event.Feedback == "should_have_sent" ? "border-accent bg-surface-2 text-text" : "border-border-strong bg-surface text-text-2 hover:text-text")">Should have been sent</button>
+            </form>
+            <form method="post" hx-post="/e/@Model.EndpointId/events/@Model.Event.Id/feedback" hx-target="#event-drawer-body" hx-swap="innerHTML">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="feedback" value="correctly_dropped" />
+                <button type="submit" class="rounded border px-2.5 py-1 font-medium @(Model.Event.Feedback == "correctly_dropped" ? "border-accent bg-surface-2 text-text" : "border-border-strong bg-surface text-text-2 hover:text-text")">Correctly dropped</button>
+            </form>
+        </div>
+    </div>
+
+    <div>
+        <h3 class="mb-1 font-medium text-text-2">Cleaned payload (48h TTL)</h3>
+        @if (Model.CleanedPayload is not null)
+        {
+            @await Html.PartialAsync("_JsonViewer", (Model.CleanedPayload, Model.Event.PayloadTruncated))
+        }
+        else
+        {
+            <div class="rounded border border-border bg-surface-2 p-3 text-text-3">Payload expired and dropped by partition retention. Metadata row retained.</div>
+        }
+    </div>
+
+    <div>
+        <h3 class="mb-1 font-medium text-text-2">Delivery attempts</h3>
+        @if (Model.Deliveries.Count == 0)
+        {
+            <p class="text-text-3">No outbound delivery jobs created for this event.</p>
+        }
+        else
+        {
+            <table class="data-table w-full border border-border text-left font-mono text-xs">
+                <thead>
+                    <tr><th>Type</th><th>Status</th><th>Tries</th><th>HTTP</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var job in Model.Deliveries)
+                    {
+                        <tr>
+                            <td>@job.JobType</td>
+                            <td>@job.Status</td>
+                            <td class="tabular-nums">@job.Attempts/@job.MaxAttempts</td>
+                            <td class="tabular-nums">@(job.LastHttpCode?.ToString() ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

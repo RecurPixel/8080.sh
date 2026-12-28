@@ -1,0 +1,176 @@
+@page "/e/{id:guid}"
+@model Eighty80.Web.Pages.Endpoints.EndpointIndexModel
+@if (Model.UnauthorizedView)
+{
+    Layout = null;
+    @await Html.PartialAsync("_InvalidManageLink", Model.EndpointId)
+    return;
+}
+@{
+    ViewData["Title"] = Model.Endpoint.Slug;
+}
+
+@await Html.PartialAsync("_EndpointNav", (Model.Endpoint.Id, "dashboard", Model.Endpoint.Slug, Model.Endpoint.Status))
+
+<div data-manage-link-banner data-endpoint-id="@Model.Endpoint.Id" class="mb-4 hidden rounded border border-accent bg-surface p-4">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+            <h2 class="text-sm font-semibold text-text">@CopyDeck.ManageLinkOnceBannerTitle</h2>
+            <p class="mt-0.5 text-xs text-text-2">@CopyDeck.ManageLinkOnceBannerBody</p>
+        </div>
+        <button type="button" data-manage-link-dismiss class="text-xs text-text-3 hover:text-text">Dismiss</button>
+    </div>
+    <div class="mt-3 flex flex-wrap gap-2">
+        <input type="text" readonly data-manage-link-input class="min-w-[260px] flex-1 rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
+        <button type="button" data-manage-link-copy class="rounded border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-white">Copy</button>
+        <button type="button" data-manage-link-download class="rounded border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2">Download .txt</button>
+    </div>
+</div>
+
+@await Html.PartialAsync("_StatusBanners", Model.Banners)
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="mb-4 rounded border border-forwarded bg-surface px-3 py-2 text-xs text-forwarded">@Model.StatusMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="mb-4 rounded border border-danger bg-surface px-3 py-2 text-xs text-danger">@Model.ErrorMessage</div>
+}
+
+<div class="mb-6 grid gap-3 sm:grid-cols-4">
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Today ingested</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.TodayTotal</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Forwarded</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-forwarded">@Model.TodayForwarded</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Quarantined</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-quarantined">@Model.TodayQuarantined</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3">
+        <div class="text-xs text-text-3">Destinations</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Destinations.Count(d => d.Enabled)/@Model.Destinations.Count</div>
+    </div>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+    <div class="space-y-6 lg:col-span-2">
+        <section class="rounded border border-border bg-surface p-4">
+            <div class="flex items-center justify-between border-b border-border pb-2">
+                <h2 class="text-sm font-semibold text-text">Active rule (v@Model.Endpoint.ActiveRuleVersion)</h2>
+                <span class="font-mono text-xs text-text-3">@Model.Endpoint.SourcePreset.ToString().ToLowerInvariant() · @Model.Endpoint.AiProvider</span>
+            </div>
+            <form method="post" asp-page-handler="UpdateRule" asp-route-id="@Model.Endpoint.Id" class="mt-3 space-y-3">
+                <div>
+                    <div class="mb-1 flex justify-between text-xs">
+                        <label for="dash-rule" class="text-text-2">Plain-English or deterministic rule</label>
+                        <span data-rule-count-for="dash" class="font-mono tabular-nums text-text-3">@(Model.ActiveRule?.RuleText.Length ?? 0) / 200</span>
+                    </div>
+                    <textarea id="dash-rule" name="ruleText" rows="2" maxlength="200" data-rule-counter="dash" class="w-full rounded border border-border bg-surface-2 p-2 font-mono text-xs text-text">@Model.ActiveRule?.RuleText</textarea>
+                    <p data-rule-warn-for="dash" class="mt-1 hidden text-xs text-review"></p>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="dash-threshold" class="mb-1 block text-xs text-text-2">Threshold (0.05–0.99)</label>
+                        <input id="dash-threshold" name="threshold" type="number" step="0.01" min="0.05" max="0.99" value="@Model.Endpoint.Threshold.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="w-full rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs tabular-nums text-text" />
+                    </div>
+                    <div>
+                        <label for="dash-floor" class="mb-1 block text-xs text-text-2">Review floor (&ge; 0, &lt; threshold)</label>
+                        <input id="dash-floor" name="reviewFloor" type="number" step="0.01" min="0" max="0.98" value="@Model.Endpoint.ReviewFloor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="w-full rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs tabular-nums text-text" />
+                    </div>
+                </div>
+                <button type="submit" class="rounded border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-white">Save new rule version</button>
+            </form>
+        </section>
+
+        <section class="rounded border border-border bg-surface p-4">
+            <div class="flex items-center justify-between border-b border-border pb-2">
+                <h2 class="text-sm font-semibold text-text">Destinations (9 Notify channels)</h2>
+                <a href="/docs/feed" class="font-mono text-xs text-accent hover:underline">Just give me a feed</a>
+            </div>
+            @if (Model.Destinations.Count > 0)
+            {
+                <div class="mt-2 divide-y divide-border">
+                    @foreach (var dest in Model.Destinations)
+                    {
+                        <div class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                            <div>
+                                <span class="font-mono font-medium text-text">@dest.Channel.ToString().ToLowerInvariant()</span>
+                                <span class="ml-2 font-mono text-text-3">@(dest.Enabled ? "enabled" : $"auto-paused ({dest.ConsecutiveFailures} failures)")</span>
+                            </div>
+                            <form method="post" asp-page-handler="TestDestination" asp-route-id="@Model.Endpoint.Id">
+                                <input type="hidden" name="destinationId" value="@dest.Id" />
+                                <button type="submit" class="rounded border border-border-strong bg-surface-2 px-2 py-1 text-xs text-text hover:border-accent">Send test message</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+            <form method="post" asp-page-handler="AddDestination" asp-route-id="@Model.Endpoint.Id" class="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-4">
+                <select name="channel" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-xs text-text">
+                    @foreach (var ch in Enum.GetValues<DestinationChannel>())
+                    {
+                        <option value="@ch">@ch.ToString().ToLowerInvariant()</option>
+                    }
+                </select>
+                <input type="text" name="target" placeholder="https://... or chatId/userKey" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text sm:col-span-2" />
+                <input type="password" name="credential" placeholder="Secret/token (opt)" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
+                <button type="submit" class="rounded border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2 sm:col-span-4 sm:justify-self-start">Add destination</button>
+            </form>
+        </section>
+
+        <section class="rounded border border-border bg-surface">
+            <div class="flex items-center justify-between border-b border-border px-4 py-2.5">
+                <h2 class="text-sm font-semibold text-text">Recent events</h2>
+                <a href="/e/@Model.Endpoint.Id/events" class="text-xs text-accent hover:underline">View all</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="data-table w-full text-left">
+                    <thead>
+                        <tr><th>Time (UTC)</th><th>Source</th><th>Route</th><th>Score</th><th>Feedback</th></tr>
+                    </thead>
+                    <tbody>
+                        @await Html.PartialAsync("_EventRows", (Model.Endpoint.Id, (IReadOnlyList<WebhookEvent>)Model.RecentEvents, Model.Endpoint.ReviewFloor, Model.Endpoint.Threshold))
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <aside class="space-y-4">
+        <div class="rounded border border-border bg-surface p-4" data-sse-url="/e/@Model.Endpoint.Id/stream">
+            <h2 class="text-sm font-semibold text-text">Live stream (SSE)</h2>
+            <p data-sse-status class="mt-1 font-mono text-xs text-text-3" aria-live="polite">Connecting…</p>
+            <div data-sse-events class="mt-2 min-h-[48px] text-xs text-text-3"></div>
+        </div>
+
+        <div class="rounded border border-border bg-surface p-4">
+            <h2 class="text-sm font-semibold text-text">Quick test via curl</h2>
+            <pre id="curl-snippet" class="mt-2 overflow-x-auto rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text-2">curl -X POST https://&lt;host&gt;/in/&lt;ingest_token&gt; \
+  -H "Content-Type: application/json" \
+  -d '{"type":"invoice.payment_failed","data":{"object":{"amount_due":9900}}}'</pre>
+            <button type="button" data-copy-target="#curl-snippet" class="mt-2 rounded border border-border-strong bg-surface px-2.5 py-1 text-xs text-text hover:bg-surface-2">Copy curl</button>
+        </div>
+
+        @if (Model.IsWizardMode)
+        {
+            <div class="rounded border border-border bg-surface p-4 text-xs text-text-2">
+                <h2 class="font-semibold text-text">Setup checklist</h2>
+                <ol class="mt-2 list-decimal space-y-1 pl-4">
+                    <li>Save your one-time manage link above.</li>
+                    <li>Add a destination channel or use the JSON Feed URL.</li>
+                    <li>Send a test webhook to your ingest URL.</li>
+                </ol>
+            </div>
+        }
+    </aside>
+</div>
+
+<div id="event-drawer-backdrop" class="drawer-backdrop fixed inset-0 z-40 hidden"></div>
+<aside id="event-drawer" aria-hidden="true" aria-label="Event details" class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-md overflow-y-auto border-l border-border bg-surface p-5">
+    <div id="event-drawer-body"></div>
+</aside>

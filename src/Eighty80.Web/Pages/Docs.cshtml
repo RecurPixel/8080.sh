@@ -1,0 +1,33 @@
+@page "/docs/{source?}"
+@model Eighty80.Web.Pages.DocsModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="grid gap-6 md:grid-cols-4">
+    <aside class="space-y-1 text-xs">
+        <div class="mb-2 font-mono uppercase tracking-wider text-text-3">Sources &amp; Feeds</div>
+        @foreach (var item in Eighty80.Web.Pages.DocsModel.Sources)
+        {
+            <a href="/docs/@item.Key" class="block rounded border px-2.5 py-1.5 font-mono @(Model.ActiveSource == item.Key ? "border-accent bg-surface-2 text-text" : "border-transparent text-text-2 hover:text-text")">@item.Label</a>
+        }
+    </aside>
+    <article class="rounded border border-border bg-surface p-5 md:col-span-3">
+        <h1 class="text-xl font-semibold text-text">@Model.Title</h1>
+        <p class="mt-2 text-sm text-text-2">@Model.Summary</p>
+        <div class="mt-4 space-y-3 text-xs">
+            <div>
+                <div class="font-medium text-text-2">Signature / Protocol Header</div>
+                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.HeaderSpec</div>
+            </div>
+            <div>
+                <div class="font-medium text-text-2">Signing String &amp; Secret</div>
+                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.SigningSpec</div>
+            </div>
+            <div>
+                <div class="font-medium text-text-2">Example curl</div>
+                <pre class="mt-1 overflow-x-auto rounded border border-border bg-surface-2 p-3 font-mono text-text">@Model.CurlExample</pre>
+            </div>
+        </div>
+    </article>
+</div>

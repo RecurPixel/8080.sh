@@ -36,6 +36,7 @@ public sealed class PostgresOutboxWorker(
     DestinationDispatcher destinationDispatcher,
     IOutboxEnqueuer outboxEnqueuer,
     IAnalyticsCollector analyticsCollector,
+    IEventStreamBroadcaster broadcaster,
     IOptions<OutboxWorkerOptions> options,
     TimeProvider timeProvider,
     ILogger<PostgresOutboxWorker> logger) : BackgroundService
@@ -292,6 +293,14 @@ public sealed class PostgresOutboxWorker(
             score,
             decisionMs,
             IncrementTotalIn: true));
+
+        broadcaster.Publish(new EventStreamMessage(
+            webhookEvent.Id,
+            endpoint.Id,
+            webhookEvent.SourceLabel,
+            route,
+            score,
+            webhookEvent.ReceivedAt));
 
         if (route is EventRoute.Forwarded or EventRoute.Unscored && enabledDestIds.Count > 0)
         {

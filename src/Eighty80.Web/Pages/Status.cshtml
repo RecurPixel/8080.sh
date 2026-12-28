@@ -1,0 +1,29 @@
+@page "/status"
+@model Eighty80.Web.Pages.StatusModel
+@{
+    ViewData["Title"] = "Status";
+}
+
+<h1 class="text-xl font-semibold text-text">System status</h1>
+<p class="mt-1 text-xs text-text-2">Live PostgreSQL connectivity and Decision AI circuit-breaker states.</p>
+
+<div class="mt-4 overflow-x-auto rounded border border-border bg-surface">
+    <table class="data-table w-full text-left font-mono text-xs">
+        <thead>
+            <tr><th>Component</th><th>State</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>PostgreSQL 17</td>
+                <td class="@(Model.DatabaseHealthy ? "text-forwarded" : "text-danger")">@(Model.DatabaseHealthy ? "healthy" : "degraded")</td>
+            </tr>
+            @foreach (var (provider, state) in Model.Breakers)
+            {
+                <tr>
+                    <td>decision:@provider</td>
+                    <td class="@(state == "Closed" ? "text-forwarded" : state == "HalfOpen" ? "text-review" : "text-danger")">@state.ToLowerInvariant()</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

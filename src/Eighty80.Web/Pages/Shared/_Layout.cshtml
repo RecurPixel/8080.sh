@@ -1,0 +1,55 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var nonce = CspNonceMiddleware.GetNonce(Context);
+    var tokens = Antiforgery.GetAndStoreTokens(Context);
+    var pageTitle = ViewData["Title"] as string;
+    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{CopyDeck.BrandName} — {CopyDeck.Tagline}" : $"{pageTitle} · {CopyDeck.BrandName}";
+    var htmxConfig = $"{{\"includeIndicatorStyles\":false,\"inlineScriptNonce\":\"{nonce}\",\"allowScriptTags\":false,\"selfRequestsOnly\":true}}";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@fullTitle</title>
+    <meta name="htmx-config" content="@htmxConfig" />
+    <meta name="csrf-token" content="@tokens.RequestToken" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script src="/vendor/htmx.min.js" defer></script>
+    <script src="/js/app.js" defer></script>
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="bg-bg text-text font-sans antialiased">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header class="border-b border-border bg-surface">
+        <div class="mx-auto flex h-12 max-w-6xl items-center justify-between px-4">
+            <div class="flex items-center gap-6">
+                <a href="/" class="font-mono text-sm font-semibold tracking-tight text-text">@CopyDeck.BrandName</a>
+                <nav class="hidden items-center gap-4 text-xs text-text-2 sm:flex" aria-label="Primary">
+                    <a href="/docs" class="hover:text-text">Docs</a>
+                    <a href="/status" class="hover:text-text">Status</a>
+                    <a href="/early-access" class="hover:text-text">Early access</a>
+                </nav>
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="button" data-theme-toggle class="rounded border border-border bg-surface-2 px-2 py-1 text-xs font-mono text-text-2 hover:border-border-strong hover:text-text" aria-label="Toggle color theme">Theme</button>
+            </div>
+        </div>
+    </header>
+    <main id="main-content" class="mx-auto max-w-6xl px-4 py-6">
+        @RenderBody()
+    </main>
+    <footer class="mt-12 border-t border-border bg-surface py-6">
+        <div class="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-text-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>@CopyDeck.FooterNote</span>
+            <div class="flex gap-4">
+                <a href="/docs" class="hover:text-text">Docs</a>
+                <a href="/status" class="hover:text-text">Status</a>
+                <a href="/privacy" class="hover:text-text">Privacy</a>
+                <a href="/terms" class="hover:text-text">Terms</a>
+            </div>
+        </div>
+    </footer>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

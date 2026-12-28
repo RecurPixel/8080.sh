@@ -1,0 +1,17 @@
+@model IReadOnlyList<(string Variant, string Message)>
+@if (Model is { Count: > 0 })
+{
+    <div class="mb-4 space-y-2" role="status" aria-live="polite">
+        @foreach (var (variant, message) in Model)
+        {
+            var cls = variant switch
+            {
+                "danger" => "banner-danger",
+                "warn" => "banner-warn",
+                "unscored" => "banner-unscored",
+                _ => "banner-info"
+            };
+            <div class="rounded border px-3 py-2 text-xs @cls">@message</div>
+        }
+    </div>
+}

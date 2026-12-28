@@ -1,0 +1,47 @@
+@page "/_design"
+@model Eighty80.Web.Pages.DesignModel
+@{
+    ViewData["Title"] = "Design catalog";
+}
+<div class="space-y-8">
+    <div>
+        <h1 class="text-xl font-semibold text-text">8080.sh Component &amp; Token Catalog</h1>
+        <p class="mt-1 text-xs text-text-2">Toggle Theme in the header to verify light and dark tokens.</p>
+    </div>
+
+    <section class="space-y-2">
+        <h2 class="text-sm font-semibold text-text">Route badges</h2>
+        <div class="flex flex-wrap gap-2">
+            @foreach (var r in Enum.GetValues<EventRoute>())
+            {
+                @await Html.PartialAsync("_RouteBadge", r)
+            }
+        </div>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-sm font-semibold text-text">Score meters</h2>
+        <div class="space-y-2 rounded border border-border bg-surface p-4">
+            @await Html.PartialAsync("_ScoreMeter", ((float?)0.94f, 0.45f, 0.80f))
+            @await Html.PartialAsync("_ScoreMeter", ((float?)0.62f, 0.45f, 0.80f))
+            @await Html.PartialAsync("_ScoreMeter", ((float?)0.14f, 0.45f, 0.80f))
+            @await Html.PartialAsync("_ScoreMeter", ((float?)null, 0.45f, 0.80f))
+        </div>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-sm font-semibold text-text">Status banners</h2>
+        @await Html.PartialAsync("_StatusBanners", new List<(string, string)>
+        {
+            ("info", "Info banner: Anonymous sandbox expires in 18h."),
+            ("warn", "Warning banner: Endpoint is paused; events stored as Held."),
+            ("unscored", "Degraded banner: Circuit breaker open; forwarding up to 5/min as Unscored."),
+            ("danger", "Danger banner: Destination auto-paused after 5 terminal failures.")
+        })
+    </section>
+
+    <section class="grid gap-4 md:grid-cols-2">
+        @await Html.PartialAsync("_JsonViewer", ("{\n  \"type\": \"invoice.payment_failed\",\n  \"amount_due\": 14900\n}", true))
+        @await Html.PartialAsync("_AlertPreview", ("Stripe · invoice.payment_failed", "data.object.amount_due: 14900\nScore 0.94 · Forwarded\nRule v1 · 8080.sh"))
+    </section>
+</div>
