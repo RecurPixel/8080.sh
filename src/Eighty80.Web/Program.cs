@@ -11,6 +11,7 @@ using Eighty80.Infrastructure.Security;
 using Eighty80.Web.Endpoints;
 using Eighty80.Web.Security;
 using Eighty80.Web.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -107,6 +108,15 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("ops_login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // 6. DataProtection key ring persistence + at-rest encryption
@@ -178,6 +188,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             ctx.Response.Redirect(ctx.RedirectUri);
             return Task.CompletedTask;
         };
+    })
+    .AddCookie(CloudOpsEndpoints.SchemeName, options =>
+    {
+        options.Cookie.Name = useHttpsCookies ? "__Secure-8080_ops" : "8080_ops";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = useHttpsCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+        options.LoginPath = "/ops/login";
+        options.AccessDeniedPath = "/ops/login";
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
     });
 
 var localAdminAuth = new LocalAdminAuthService(
@@ -207,7 +227,15 @@ builder.Services.AddAuthorizationBuilder()
         .RequireRole("Admin"))
     .AddPolicy("CloudUser", policy => policy
         .RequireAuthenticatedUser()
-        .RequireRole(CloudMagicLinkService.CloudUserRole));
+        .RequireRole(CloudMagicLinkService.CloudUserRole))
+    .AddPolicy("CloudOperator", policy => policy
+        .AddAuthenticationSchemes(CloudOpsEndpoints.SchemeName)
+        .RequireAuthenticatedUser()
+        .RequireRole(CloudOpsEndpoints.RoleName))
+    .AddPolicy("NotifyDashboard", policy => policy
+        .AddAuthenticationSchemes(CookieAuthenticationDefaults.AuthenticationScheme, CloudOpsEndpoints.SchemeName)
+        .RequireAuthenticatedUser()
+        .RequireRole("Admin", CloudOpsEndpoints.RoleName));
 
 // 8. Phase 3: Razor Pages, Antiforgery, Session Auth, Feed Cache, Turnstile & Playground Cap
 builder.Services.AddRazorPages();
@@ -263,7 +291,8 @@ if (secretProtectorOptions.IsEphemeralDevelopmentKey)
         "EIGHTY80_MASTER_KEY is not set; using an ephemeral Development-only key. Data encrypted in this session will not decrypt after restart.");
 }
 
-if (editionOptions.IsSelfHosted && localAdminAuth.UsedPlaintextPassword)
+if ((editionOptions.IsSelfHosted && localAdminAuth.UsedPlaintextPassword) ||
+    (editionOptions.IsCloud && localAdminAuth.IsCloudOpsConfigured && localAdminAuth.UsedPlaintextPassword))
 {
     app.Logger.LogWarning(
         "EIGHTY80_ADMIN_PASSWORD was supplied in plaintext and hashed at startup. Prefer EIGHTY80_ADMIN_PASSWORD_HASH in production.");
@@ -285,22 +314,52 @@ app.UseWhen(
            !ctx.Request.Path.StartsWithSegments("/healthz") &&
            !ctx.Request.Path.StartsWithSegments("/readyz") &&
            !ctx.Request.Path.StartsWithSegments("/admin/notify") &&
+           !ctx.Request.Path.StartsWithSegments("/ops") &&
            !ctx.Request.Path.StartsWithSegments("/e"),
     branch => branch.UseStatusCodePagesWithReExecute("/error/{0}"));
+
+if (editionOptions.IsCloud)
+{
+    app.Use(async (ctx, next) =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/admin/endpoints"))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        await next();
+    });
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-// In Cloud edition return 404 directly on /admin/notify (local admin login is disabled).
-// In SelfHosted edition redirect unauthenticated browser GET /admin/notify to /login.
+// In Cloud edition:
+// - /admin/notify returns 404 unless authenticated as CloudOperator (when ops creds are configured).
+// In SelfHosted edition: redirect unauthenticated browser GET /admin/notify to /login.
 app.Use(async (ctx, next) =>
 {
     if (ctx.Request.Path.StartsWithSegments("/admin/notify"))
     {
         if (editionOptions.IsCloud)
         {
-            ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+            if (!localAdminAuth.IsCloudOpsConfigured)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            var opsAuth = await ctx.AuthenticateAsync(CloudOpsEndpoints.SchemeName);
+            if (!opsAuth.Succeeded || opsAuth.Principal?.IsInRole(CloudOpsEndpoints.RoleName) != true)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            ctx.User = opsAuth.Principal;
+            await next();
             return;
         }
 
@@ -341,6 +400,7 @@ app.MapPaddleWebhookEndpoints();
 app.MapGdprEndpoints();
 app.MapLocalAuthEndpoints();
 app.MapCloudAuthEndpoints();
+app.MapCloudOpsEndpoints();
 
 // Phase 3 Razor Pages
 app.MapRazorPages();

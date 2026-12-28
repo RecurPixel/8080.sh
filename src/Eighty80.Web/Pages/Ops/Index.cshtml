@@ -1,0 +1,89 @@
+@page "/ops"
+@model Eighty80.Web.Pages.Ops.OpsIndexModel
+@{
+    ViewData["Title"] = "Cloud operations";
+}
+
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div>
+        <h1 class="text-xl font-semibold text-text">Cloud operations</h1>
+        <p class="mt-0.5 text-xs text-text-2">Read-only instance metrics, breaker states, and account metadata.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+        <a href="/admin/notify" target="_blank" rel="noopener" class="rounded border border-border-strong bg-surface-2 px-3 py-1.5 font-mono text-text hover:border-accent">Delivery Log &#8599;</a>
+        <form method="post" action="/ops/logout" class="inline">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="rounded border border-border bg-surface px-3 py-1.5 text-text-2 hover:border-border-strong hover:text-text">Sign out</button>
+        </form>
+    </div>
+</div>
+
+<!-- 4-Card Global KPI Strip -->
+<div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded border border-border bg-surface p-3.5 shadow-sm">
+        <div class="text-xs text-text-3">Accounts</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.TotalAccounts</div>
+        <div class="mt-1 font-mono text-xs tabular-nums text-text-2">free @Model.FreeAccounts · pro @Model.ProAccounts · team @Model.TeamAccounts</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3.5 shadow-sm">
+        <div class="text-xs text-text-3">Active endpoints</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.ActiveEndpointsTotal</div>
+        <div class="mt-1 font-mono text-xs tabular-nums text-text-2">@Model.ActivePermanentEndpoints permanent · @Model.ActiveTemporaryEndpoints 24h</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3.5 shadow-sm">
+        <div class="text-xs text-text-3">24h events</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Last24hIngested</div>
+        <div class="mt-1 font-mono text-xs tabular-nums text-text-2">fwd @Model.Last24hForwarded · quar @Model.Last24hQuarantined · dlq @Model.Last24hFailedDeliveries</div>
+    </div>
+    <div class="rounded border border-border bg-surface p-3.5 shadow-sm">
+        <div class="text-xs text-text-3">24h AI usage</div>
+        <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Last24hTokensIn</div>
+        <div class="mt-1 font-mono text-xs tabular-nums text-text-2">tokens · avg @Model.Last24hAvgDecisionMs.ToString("0.0") ms</div>
+    </div>
+</div>
+
+<!-- System & Circuit Breaker Status -->
+<section class="mb-6 rounded border border-border bg-surface p-4 shadow-sm">
+    <h2 class="text-sm font-semibold text-text">Managed provider circuit breakers</h2>
+    <div class="mt-3 flex flex-wrap gap-4 font-mono text-xs">
+        <div class="rounded border border-border bg-surface-2 px-3 py-1.5">
+            <span class="text-text-2">clef_flash:</span>
+            <span class="ml-1 font-semibold @Eighty80.Web.Pages.Ops.OpsIndexModel.BreakerCssClass(Model.ClefFlashState)">@Model.ClefFlashState</span>
+        </div>
+        <div class="rounded border border-border bg-surface-2 px-3 py-1.5">
+            <span class="text-text-2">jev:</span>
+            <span class="ml-1 font-semibold @Eighty80.Web.Pages.Ops.OpsIndexModel.BreakerCssClass(Model.JevState)">@Model.JevState</span>
+        </div>
+    </div>
+</section>
+
+<!-- Read-Only Accounts Metadata Table -->
+<section>
+    <h2 class="mb-2 text-sm font-semibold text-text">Latest accounts (read-only)</h2>
+    <div class="data-table-wrap rounded border border-border bg-surface shadow-sm">
+        <table class="data-table w-full text-left font-mono text-xs">
+            <thead>
+                <tr><th>Email</th><th>Plan</th><th>Monthly usage</th><th>Endpoints</th><th>Created (UTC)</th></tr>
+            </thead>
+            <tbody>
+                @if (Model.Accounts.Count == 0)
+                {
+                    <tr><td colspan="5" class="py-6 text-center text-text-3">No accounts yet.</td></tr>
+                }
+                else
+                {
+                    foreach (var acc in Model.Accounts)
+                    {
+                        <tr>
+                            <td class="whitespace-nowrap text-text">@acc.Email</td>
+                            <td class="whitespace-nowrap"><span class="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 uppercase text-text-2">@acc.PlanTier</span></td>
+                            <td class="whitespace-nowrap tabular-nums text-text-2">@acc.EventsUsedThisMonth / @acc.MonthlyQuota</td>
+                            <td class="whitespace-nowrap tabular-nums text-text-2">@acc.EndpointCount</td>
+                            <td class="whitespace-nowrap tabular-nums text-text-3">@acc.CreatedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

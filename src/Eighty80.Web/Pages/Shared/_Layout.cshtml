@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Authentication
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @inject Microsoft.Extensions.Options.IOptions<Eighty80.Application.Options.EditionOptions> EditionOptions
 @{
@@ -9,6 +10,12 @@
     var isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
     var isSelfHosted = EditionOptions.Value.IsSelfHosted;
     var isCloudUser = !isSelfHosted && User.Identity?.IsAuthenticated == true && User.IsInRole(CloudMagicLinkService.CloudUserRole);
+    var isCloudOperator = false;
+    if (!isSelfHosted)
+    {
+        var opsAuth = await Context.AuthenticateAsync(Eighty80.Web.Endpoints.CloudOpsEndpoints.SchemeName);
+        isCloudOperator = opsAuth.Succeeded && opsAuth.Principal?.IsInRole(Eighty80.Web.Endpoints.CloudOpsEndpoints.RoleName) == true;
+    }
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -81,6 +88,14 @@
                         <button type="submit" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text-2 hover:border-border-strong hover:text-text">Sign out</button>
                     </form>
                 }
+                else if (isCloudOperator)
+                {
+                    <a href="/ops" class="hidden rounded-full border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-xs text-text-2 hover:text-text sm:inline">Ops</a>
+                    <form method="post" action="/ops/logout" class="hidden sm:block">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text-2 hover:border-border-strong hover:text-text">Sign out</button>
+                    </form>
+                }
                 <button type="button" data-theme-toggle class="rounded border border-border bg-surface-2 px-2 py-1 text-xs font-mono text-text-2 hover:border-border-strong hover:text-text" aria-label="Toggle color theme">Theme</button>
                 <details class="relative sm:hidden">
                     <summary class="cursor-pointer list-none rounded border border-border bg-surface-2 px-2 py-1 font-mono text-xs text-text-2 hover:text-text" aria-label="Open navigation menu">Menu</summary>
@@ -120,6 +135,14 @@
                             {
                                 <a href="/early-access" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Early access</a>
                                 <a href="/signin" class="block rounded px-2 py-1.5 font-medium text-accent hover:bg-surface-2">Sign in</a>
+                                @if (isCloudOperator)
+                                {
+                                    <a href="/ops" class="block rounded px-2 py-1.5 font-mono text-text-2 hover:bg-surface-2 hover:text-text">Ops</a>
+                                    <form method="post" action="/ops/logout" class="border-t border-border pt-1">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="block w-full rounded px-2 py-1.5 text-left text-text-2 hover:bg-surface-2 hover:text-text">Sign out</button>
+                                    </form>
+                                }
                             }
                         }
                     </div>

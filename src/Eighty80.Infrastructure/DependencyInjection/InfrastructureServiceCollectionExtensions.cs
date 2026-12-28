@@ -200,7 +200,7 @@ public static class InfrastructureServiceCollectionExtensions
         {
             options.RoutePrefix = "admin/notify";
             options.PageTitle = "8080.sh — Notifications";
-            options.PolicyName = "Admin";
+            options.PolicyName = "NotifyDashboard";
         });
         services.AddNotifyDashboardEfCore<AppDbContext>();
 

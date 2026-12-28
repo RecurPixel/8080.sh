@@ -12,13 +12,16 @@ public sealed class LocalAdminAuthService
     private readonly string? _passwordHash;
     private readonly string _dummyHash;
 
+    public bool HasExplicitEmail { get; }
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_passwordHash);
+    public bool IsCloudOpsConfigured => HasExplicitEmail && IsConfigured;
     public bool UsedPlaintextPassword { get; }
     public string AdminEmail => _adminEmail;
 
     public LocalAdminAuthService(string? adminEmail, string? passwordHash, string? plaintextPassword)
     {
-        _adminEmail = string.IsNullOrWhiteSpace(adminEmail) ? "admin@localhost" : adminEmail.Trim();
+        HasExplicitEmail = !string.IsNullOrWhiteSpace(adminEmail);
+        _adminEmail = HasExplicitEmail ? adminEmail!.Trim() : "admin@localhost";
         _dummyHash = _hasher.HashPassword(DummyUserKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)));
 
         if (!string.IsNullOrWhiteSpace(passwordHash))
