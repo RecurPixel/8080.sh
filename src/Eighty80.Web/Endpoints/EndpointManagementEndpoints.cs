@@ -14,7 +14,8 @@ namespace Eighty80.Web.Endpoints;
 public sealed record CreateEndpointRequest(
     string? Slug = null,
     string? Preset = null,
-    string? RuleText = null);
+    string? RuleText = null,
+    string? RuleMode = null);
 
 public sealed record SessionExchangeRequest(string? Token);
 
@@ -39,6 +40,7 @@ public static class EndpointManagementEndpoints
         string? slug = null;
         string? presetRaw = null;
         string? ruleText = null;
+        string? ruleModeRaw = null;
         var isForm = httpContext.Request.HasFormContentType;
 
         if (isForm)
@@ -56,6 +58,7 @@ public static class EndpointManagementEndpoints
             slug = form["slug"].FirstOrDefault();
             presetRaw = form["preset"].FirstOrDefault();
             ruleText = form["ruleText"].FirstOrDefault();
+            ruleModeRaw = form["ruleMode"].FirstOrDefault();
         }
         else if (httpContext.Request.ContentLength is > 0)
         {
@@ -65,6 +68,7 @@ public static class EndpointManagementEndpoints
                 slug = body?.Slug;
                 presetRaw = body?.Preset;
                 ruleText = body?.RuleText;
+                ruleModeRaw = body?.RuleMode;
             }
             catch (JsonException)
             {
@@ -74,7 +78,7 @@ public static class EndpointManagementEndpoints
 
         var preset = ParsePreset(presetRaw);
         var normalizedRule = string.IsNullOrWhiteSpace(ruleText)
-            ? "type == invoice.payment_failed && data.object.amount_due >= 5000"
+            ? "Did a payment over $100 fail?"
             : ruleText.Trim();
         if (normalizedRule.Length > 200)
         {
@@ -110,12 +114,19 @@ public static class EndpointManagementEndpoints
             CreatedAt = now
         };
 
+        var resolvedRuleMode = ruleModeRaw?.Trim().ToLowerInvariant() switch
+        {
+            "rules" or "deterministic" or "deterministic_path" => "deterministic_path",
+            "ai" or "ai_bool" => "ai_bool",
+            _ => preset == SourcePreset.Generic || !editionOptions.Value.IsCloud ? "deterministic_path" : "ai_bool"
+        };
+
         var rule = new EndpointRule
         {
             EndpointId = endpointId,
             Version = 1,
             RuleText = normalizedRule,
-            RuleMode = preset == SourcePreset.Generic || !editionOptions.Value.IsCloud ? "deterministic_path" : "ai_bool",
+            RuleMode = resolvedRuleMode,
             CreatedAt = now
         };
 

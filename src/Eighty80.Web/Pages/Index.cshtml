@@ -11,102 +11,183 @@
     }
 }
 
-<section class="max-w-3xl py-8">
-    <p class="font-mono text-xs uppercase tracking-wider text-text-3">@CopyDeck.BrandName · @CopyDeck.Tagline</p>
-    <h1 class="mt-3 text-3xl font-semibold tracking-tight text-text sm:text-4xl">@CopyDeck.HeroHeadline</h1>
-    <p class="mt-4 text-base leading-relaxed text-text-2">@CopyDeck.HeroSubhead</p>
-    <div class="mt-6 flex flex-wrap gap-3">
-        <a href="#playground" class="rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90">@CopyDeck.HeroPrimaryCta</a>
-        <a href="/docs" class="rounded border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2">@CopyDeck.HeroSecondaryCta</a>
+<!-- 2-Column Hero -->
+<section class="grid items-center gap-8 py-8 lg:grid-cols-12">
+    <div class="lg:col-span-6">
+        <p class="font-mono text-xs uppercase tracking-wider text-text-3">@CopyDeck.BrandName · @CopyDeck.Tagline</p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-tight text-text sm:text-4xl">@CopyDeck.HeroHeadline</h1>
+        <p class="mt-4 text-sm leading-relaxed text-text-2 sm:text-base">@CopyDeck.HeroSubhead</p>
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+            <form method="post" action="/api/v1/endpoints">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="preset" value="stripe" />
+                <input type="hidden" name="ruleText" value="@firstPreset.PlainEnglishRule" />
+                <input type="hidden" name="ruleMode" value="ai" />
+                <button type="submit" class="rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90">@CopyDeck.HeroPrimaryCta</button>
+            </form>
+            <a href="#playground" class="rounded border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2">@CopyDeck.HeroSecondaryCta</a>
+        </div>
+        <p class="mt-3 text-xs text-text-3">@CopyDeck.HeroFootnote</p>
+    </div>
+    <div class="lg:col-span-6">
+        @await Html.PartialAsync("_HeroPipeline")
     </div>
 </section>
 
-<section id="playground" class="mt-4 rounded border border-border bg-surface p-5" data-playground>
-    <div class="border-b border-border pb-3">
-        <h2 class="text-base font-semibold text-text">@CopyDeck.PlaygroundTitle</h2>
-        <p class="mt-1 text-xs text-text-2">@CopyDeck.PlaygroundSubtitle</p>
+<!-- 3-Column Score Instrument Playground -->
+<section id="playground" class="mt-6 rounded border border-border bg-surface p-5" data-playground>
+    <div class="flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
+        <div>
+            <h2 class="text-base font-semibold text-text">@CopyDeck.PlaygroundTitle</h2>
+            <p class="mt-0.5 text-xs text-text-2">@CopyDeck.PlaygroundSubtitle</p>
+        </div>
+        <span id="pg-provider-pill" class="rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-text-2">ready</span>
     </div>
 
-    <div class="mt-4 space-y-4">
-        <div>
-            <p class="mb-2 text-xs font-medium text-text-2">@CopyDeck.PlaygroundStep1</p>
-            <div class="flex flex-wrap gap-2">
+    <div class="mt-4 grid gap-5 lg:grid-cols-3">
+        <!-- Column 1: Pick an event -->
+        <div class="space-y-3">
+            <p class="font-mono text-xs font-medium uppercase tracking-wider text-text-2">@CopyDeck.PlaygroundStep1</p>
+            <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
                 @for (var i = 0; i < CopyDeck.PlaygroundPresets.Length; i++)
                 {
                     var p = CopyDeck.PlaygroundPresets[i];
+                    var isFirst = i == 0;
                     <button type="button"
                             data-preset-btn
                             data-preset-key="@p.Key"
-                            data-preset-rule="@p.DefaultRule"
-                            class="rounded border px-2.5 py-1 font-mono text-xs @(i == 0 ? "border-accent bg-surface-2 text-text" : "border-border bg-surface text-text-2 hover:text-text")">
+                            data-source-preset="@p.SourcePreset"
+                            data-ai-rule="@p.PlainEnglishRule"
+                            data-det-rule="@p.DeterministicRule"
+                            aria-pressed="@(isFirst ? "true" : "false")"
+                            class="rounded border px-2.5 py-1.5 text-left font-mono text-xs @(isFirst ? "border-accent bg-surface-2 font-medium text-text" : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text")">
                         @p.Label
                     </button>
                     <script type="application/json" id="tpl-preset-@p.Key">@Html.Raw(p.PayloadJson)</script>
                 }
             </div>
+            <div>
+                <label for="pg-payload" class="mb-1 block text-xs font-medium text-text-2">JSON payload sent to scorer</label>
+                <textarea id="pg-payload" rows="8" class="w-full rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text">@firstPreset.PayloadJson.Trim()</textarea>
+            </div>
         </div>
 
-        <form id="pg-form" class="grid gap-4 lg:grid-cols-2">
-            <input type="hidden" id="pg-preset" value="@firstPreset.Key" />
-            <div class="space-y-3">
-                <div>
-                    <label for="pg-payload" class="mb-1 block text-xs font-medium text-text-2">Sample JSON payload</label>
-                    <textarea id="pg-payload" rows="10" class="w-full rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text">@firstPreset.PayloadJson.Trim()</textarea>
-                </div>
+        <!-- Column 2: Say what matters -->
+        <form id="pg-form" class="flex flex-col space-y-3">
+            <p class="font-mono text-xs font-medium uppercase tracking-wider text-text-2">@CopyDeck.PlaygroundStep2</p>
+            <input type="hidden" id="pg-preset" value="@firstPreset.SourcePreset" />
+            <input type="hidden" id="pg-rule-mode" value="ai" />
+
+            <div class="inline-flex rounded border border-border bg-surface-2 p-0.5 text-xs" role="group" aria-label="Rule evaluation mode">
+                <button type="button" data-rule-mode-btn="ai" aria-pressed="true" class="flex-1 rounded bg-surface px-2.5 py-1 font-medium text-text">Plain-English AI</button>
+                <button type="button" data-rule-mode-btn="rules" aria-pressed="false" class="flex-1 rounded px-2.5 py-1 text-text-2 hover:text-text">Deterministic Rule</button>
             </div>
-            <div class="flex flex-col justify-between space-y-3">
-                <div>
-                    <div class="mb-1 flex items-center justify-between">
-                        <label for="pg-rule" class="text-xs font-medium text-text-2">@CopyDeck.PlaygroundStep2</label>
-                        <span data-rule-count-for="pg" class="font-mono text-xs tabular-nums text-text-3">@firstPreset.DefaultRule.Length / 200</span>
+
+            <div>
+                <div class="mb-1 flex items-center justify-between">
+                    <label for="pg-rule" class="text-xs font-medium text-text-2">Yes/no alert rule (max 200 chars)</label>
+                    <span data-rule-count-for="pg" class="font-mono text-xs tabular-nums text-text-3">@firstPreset.PlainEnglishRule.Length / 200</span>
+                </div>
+                <textarea id="pg-rule" maxlength="200" rows="4" data-rule-counter="pg" class="w-full rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text">@firstPreset.PlainEnglishRule</textarea>
+                <p data-rule-warn-for="pg" class="mt-1 hidden text-xs text-review"></p>
+            </div>
+
+            @if (Model.TurnstileEnabled)
+            {
+                <div class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
+            }
+
+            <button type="submit" id="pg-run-btn" class="rounded border border-accent bg-accent px-3.5 py-2 text-xs font-medium text-white hover:opacity-90">@CopyDeck.PlaygroundRunButton</button>
+
+            <div class="rounded border border-border bg-surface-2 p-3 text-xs text-text-2">
+                <p class="font-medium text-text">How routing works</p>
+                <ul class="mt-1.5 space-y-1 font-mono tabular-nums">
+                    <li><span class="text-forwarded">0.80–1.00</span> &rarr; Forwarded</li>
+                    <li><span class="text-review">0.45–0.79</span> &rarr; Review band</li>
+                    <li><span class="text-quarantined">0.00–0.44</span> &rarr; 48h Quarantine Log</li>
+                </ul>
+            </div>
+
+            <div class="mt-auto border-t border-border pt-3">
+                <button type="submit" form="pg-create-form" class="w-full rounded border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text hover:border-accent">@CopyDeck.PlaygroundCreateButton</button>
+            </div>
+        </form>
+
+        <!-- Column 3: See what happens -->
+        <div class="flex flex-col space-y-3">
+            <p class="font-mono text-xs font-medium uppercase tracking-wider text-text-2">@CopyDeck.PlaygroundStep3</p>
+
+            <div class="rounded border border-border bg-surface-2 p-3.5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="pg-route-badge" class="inline-flex items-center rounded border px-2 py-0.5 font-mono text-xs font-medium route-badge-pending">Waiting</span>
+                    <div class="flex items-center gap-1.5">
+                        <span id="pg-demo-badge" class="hidden rounded border border-review px-1.5 py-0.5 font-mono text-xs text-review">demo</span>
+                        <span id="pg-score-num" class="font-mono text-lg font-semibold tabular-nums text-text">—</span>
                     </div>
-                    <textarea id="pg-rule" maxlength="200" rows="3" data-rule-counter="pg" class="w-full rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text">@firstPreset.DefaultRule</textarea>
-                    <p data-rule-warn-for="pg" class="mt-1 hidden text-xs text-review"></p>
                 </div>
 
-                @if (Model.TurnstileEnabled)
-                {
-                    <div class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
-                }
+                <svg id="pg-meter-svg" viewBox="0 0 240 18" class="h-5 w-full" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-valuetext="Not scored yet" aria-label="Playground score meter">
+                    <rect x="0" y="5" width="240" height="8" rx="2" class="svg-meter-bg" />
+                    <rect id="pg-meter-fill" x="0" y="5" width="0" height="8" rx="2" class="svg-bar-unscored svg-meter-fill" />
+                    <line x1="108" y1="1" x2="108" y2="17" class="svg-tick-floor" />
+                    <line x1="192" y1="1" x2="192" y2="17" class="svg-tick-threshold" />
+                </svg>
 
-                <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="rounded border border-accent bg-accent px-3.5 py-2 text-xs font-medium text-white hover:opacity-90">@CopyDeck.PlaygroundRunButton</button>
+                <p id="pg-verdict" class="text-xs leading-relaxed text-text-2">Pick an event and click "@CopyDeck.PlaygroundRunButton" to inspect the score, route, and scrubbed payload.</p>
+                <p id="pg-sim-note" class="hidden rounded border border-border bg-surface px-2.5 py-1.5 text-xs text-text-3"></p>
+            </div>
+
+            <!-- Alert Preview (when Forwarded or Review) -->
+            <div id="pg-alert-preview" class="hidden rounded border border-border bg-surface p-3 text-xs">
+                <div class="mb-2 flex items-center justify-between border-b border-border pb-1.5">
+                    <span class="font-mono text-text-3">Alert preview</span>
+                    <div class="flex gap-1" role="tablist" aria-label="Preview destination channel">
+                        <button type="button" data-preview-channel="slack" aria-selected="true" class="rounded border border-accent bg-surface-2 px-1.5 py-0.5 font-mono text-text">Slack</button>
+                        <button type="button" data-preview-channel="discord" aria-selected="false" class="rounded border border-transparent px-1.5 py-0.5 font-mono text-text-2 hover:text-text">Discord</button>
+                        <button type="button" data-preview-channel="telegram" aria-selected="false" class="rounded border border-transparent px-1.5 py-0.5 font-mono text-text-2 hover:text-text">Telegram</button>
+                    </div>
                 </div>
-
-                <div>
-                    <p class="mb-1 text-xs font-medium text-text-2">Score output</p>
-                    <pre id="pg-result" class="min-h-[96px] overflow-x-auto rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text-2">Click "@CopyDeck.PlaygroundRunButton" to inspect the scrubbed payload and score.</pre>
+                <div id="pg-alert-card" class="border-l-2 pl-2.5 alert-card-slack space-y-1">
+                    <div id="pg-alert-title" class="font-mono font-semibold text-text"></div>
+                    <div id="pg-alert-fields" class="space-y-0.5 font-mono text-text-2"></div>
+                    <div id="pg-alert-footer" class="pt-1 font-mono text-text-3"></div>
                 </div>
             </div>
-        </form>
 
-        <form id="pg-create-form" method="post" action="/api/v1/endpoints" class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="preset" id="pg-create-preset" value="@firstPreset.Key" />
-            <input type="hidden" name="ruleText" id="pg-create-rule" value="@firstPreset.DefaultRule" />
-            <span class="text-xs text-text-2">@CopyDeck.PlaygroundStep3</span>
-            <button type="submit" class="rounded border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text hover:border-accent">@CopyDeck.PlaygroundCreateButton</button>
-        </form>
-    </div>
-</section>
-
-<section class="mt-12">
-    <h2 class="text-lg font-semibold text-text">@CopyDeck.HowItWorksTitle</h2>
-    <div class="mt-4 grid gap-4 md:grid-cols-3">
-        @foreach (var (step, title, body) in CopyDeck.HowItWorksSteps)
-        {
-            <div class="rounded border border-border bg-surface p-4">
-                <span class="font-mono text-xs text-text-3">@step</span>
-                <h3 class="mt-1 text-sm font-semibold text-text">@title</h3>
-                <p class="mt-2 text-xs leading-relaxed text-text-2">@body</p>
+            <!-- Quarantine Log Card (when Quarantined) -->
+            <div id="pg-quarantine-card" class="hidden rounded border border-border bg-surface p-3 text-xs space-y-1">
+                <div class="font-mono font-semibold text-quarantined">48-hour Quarantine Log</div>
+                <p class="text-text-2">No alert sent. Scrubbed payload stays inspectable in daily-partitioned Postgres storage for 48 hours.</p>
+                <div id="pg-quarantine-meta" class="font-mono text-text-3"></div>
             </div>
-        }
+
+            <!-- Collapsible Scrubbed JSON -->
+            <details id="pg-scrubbed-details" class="rounded border border-border bg-surface p-3 text-xs">
+                <summary class="cursor-pointer font-mono font-medium text-text-2">Scrubbed JSON sent to model</summary>
+                <div id="pg-meta" class="mt-2 font-mono text-text-3"></div>
+                <pre id="pg-scrubbed-json" class="mt-1.5 max-h-48 overflow-auto rounded border border-border bg-surface-2 p-2 font-mono text-text-2">{}</pre>
+            </details>
+
+            <p id="pg-error" class="hidden rounded border border-danger bg-surface px-2.5 py-2 text-xs text-danger"></p>
+        </div>
     </div>
+
+    <form id="pg-create-form" method="post" action="/api/v1/endpoints" class="hidden">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="preset" id="pg-create-preset" value="@firstPreset.SourcePreset" />
+        <input type="hidden" name="ruleText" id="pg-create-rule" value="@firstPreset.PlainEnglishRule" />
+        <input type="hidden" name="ruleMode" id="pg-create-mode" value="ai" />
+    </form>
 </section>
 
-<section class="mt-12">
-    <h2 class="text-lg font-semibold text-text">@CopyDeck.ExamplesTitle</h2>
-    <div class="mt-3 flex gap-2 border-b border-border" role="tablist">
+<!-- Interactive Use-Case Showcase -->
+<section class="mt-14">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-lg font-semibold text-text">@CopyDeck.ExamplesTitle</h2>
+        <span class="font-mono text-xs text-text-3">@CopyDeck.ExamplesDisclaimer</span>
+    </div>
+
+    <div class="mt-3 flex gap-2 border-b border-border" role="tablist" aria-label="Example webhook sources">
         @for (var i = 0; i < CopyDeck.Examples.Length; i++)
         {
             var ex = CopyDeck.Examples[i];
@@ -120,63 +201,137 @@
             </button>
         }
     </div>
+
     <div class="mt-3">
         @for (var i = 0; i < CopyDeck.Examples.Length; i++)
         {
             var ex = CopyDeck.Examples[i];
-            <div id="ex-@ex.Id" data-tab-panel="examples" class="rounded border border-border bg-surface p-4 @(i == 0 ? "" : "hidden")">
-                <div class="grid gap-4 md:grid-cols-2">
-                    <div class="space-y-2 text-xs">
-                        <div class="font-mono text-text-3">@ex.Source</div>
-                        <p class="text-sm font-medium text-text">@ex.Rule</p>
-                        <p class="text-text-2">@ex.Why</p>
+            <div id="ex-@ex.Id" data-tab-panel="examples" class="rounded border border-border bg-surface @(i == 0 ? "" : "hidden")">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 text-xs">
+                    <div>
+                        <span class="font-mono text-text-3">Rule:</span>
+                        <span class="ml-1.5 font-medium text-text">"@ex.Rule"</span>
                     </div>
-                    <div class="space-y-2">
-                        <div class="font-mono text-xs font-medium text-forwarded">@ex.Outcome</div>
-                        <pre class="overflow-x-auto rounded border border-border bg-surface-2 p-2.5 font-mono text-xs text-text-2">@ex.Payload</pre>
-                    </div>
+                    <button type="button"
+                            data-test-example
+                            data-example-preset="@ex.SourcePreset"
+                            data-example-rule="@ex.Rule"
+                            data-example-payload-id="tpl-ex-@ex.Id"
+                            class="rounded border border-accent bg-surface-2 px-2.5 py-1 font-mono text-xs font-medium text-accent hover:bg-surface">
+                        Test this in playground
+                    </button>
+                    <script type="application/json" id="tpl-ex-@ex.Id">@Html.Raw(ex.SamplePayloadJson)</script>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="data-table w-full text-left text-xs">
+                        <thead>
+                            <tr><th>Event</th><th>Score</th><th>Route</th><th>Reason</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in ex.Rows)
+                            {
+                                var fillW = Math.Clamp(row.Score, 0f, 1f) * 80f;
+                                var barCls = row.Route == "forwarded" ? "svg-bar-forwarded" : row.Route == "review" ? "svg-bar-review" : "svg-bar-quarantined";
+                                var badgeCls = $"route-badge-{row.Route}";
+                                <tr>
+                                    <td class="font-mono text-text">@row.EventSummary</td>
+                                    <td class="font-mono tabular-nums text-text-2">
+                                        <div class="flex items-center gap-2">
+                                            <svg viewBox="0 0 80 8" class="h-2 w-20" aria-hidden="true">
+                                                <rect x="0" y="0" width="80" height="8" rx="1.5" class="svg-meter-bg" />
+                                                <rect x="0" y="0" width="@fillW.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)" height="8" rx="1.5" class="@barCls" />
+                                            </svg>
+                                            <span>@row.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs @badgeCls">@row.Route</span></td>
+                                    <td class="text-text-2">@row.Reason</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             </div>
         }
     </div>
 </section>
 
-<section class="mt-12 grid gap-4 md:grid-cols-2">
-    <div class="rounded border border-border bg-surface p-5">
-        <h2 class="text-base font-semibold text-text">@CopyDeck.SilentLossTitle</h2>
-        <p class="mt-2 text-xs leading-relaxed text-text-2">@CopyDeck.SilentLossBody</p>
-    </div>
-    <div class="rounded border border-border bg-surface p-5">
-        <h2 class="text-base font-semibold text-text">@CopyDeck.DataPromiseTitle</h2>
-        <dl class="mt-3 space-y-2 text-xs">
-            @foreach (var (label, detail) in CopyDeck.DataPromiseItems)
-            {
-                <div class="flex flex-col">
-                    <dt class="font-medium text-text">@label</dt>
-                    <dd class="text-text-2">@detail</dd>
+<!-- 6-Card Technical Architecture & Trust Grid -->
+<section class="mt-14">
+    <h2 class="text-lg font-semibold text-text">@CopyDeck.ArchitectureTitle</h2>
+    <p class="mt-1 text-xs text-text-2">@CopyDeck.ArchitectureSubtitle</p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var card in CopyDeck.ArchitectureCards)
+        {
+            <article class="flex flex-col justify-between rounded border border-border bg-surface p-4">
+                <div>
+                    <span class="font-mono text-xs text-accent">@card.Meta</span>
+                    <h3 class="mt-1 text-sm font-semibold text-text">@card.Title</h3>
+                    <p class="mt-2 text-xs leading-relaxed text-text-2">@card.Body</p>
                 </div>
-            }
-        </dl>
+            </article>
+        }
     </div>
 </section>
 
-<section class="mt-12">
+<!-- Data Promise -->
+<section class="mt-10 rounded border border-border bg-surface p-5">
+    <h2 class="text-base font-semibold text-text">@CopyDeck.DataPromiseTitle</h2>
+    <dl class="mt-3 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+        @foreach (var (label, detail) in CopyDeck.DataPromiseItems)
+        {
+            <div>
+                <dt class="font-medium text-text">@label</dt>
+                <dd class="mt-1 text-text-2">@detail</dd>
+            </div>
+        }
+    </dl>
+</section>
+
+<!-- Free Temporary / Early Access ($9/mo) / Self-Hosted Comparison -->
+<section class="mt-14">
     <h2 class="text-lg font-semibold text-text">@CopyDeck.PricingTitle</h2>
     <p class="mt-1 text-xs text-text-2">@CopyDeck.PricingSubtitle</p>
-    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        @foreach (var (name, price, quota, note) in CopyDeck.PricingTiers)
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+        @foreach (var tier in CopyDeck.PricingTiers)
         {
-            <div class="rounded border border-border bg-surface p-4">
-                <div class="text-xs font-medium text-text-2">@name</div>
-                <div class="mt-1 font-mono text-lg font-semibold text-text">@price</div>
-                <div class="mt-1 font-mono text-xs text-accent">@quota</div>
-                <p class="mt-2 text-xs text-text-2">@note</p>
+            <div class="flex flex-col rounded border @(tier.Highlighted ? "border-accent" : "border-border") bg-surface p-5">
+                <div class="text-xs font-medium text-text-2">@tier.Name</div>
+                <div class="mt-1 font-mono text-2xl font-semibold text-text">@tier.Price</div>
+                <div class="mt-1 font-mono text-xs text-accent">@tier.Quota</div>
+                <p class="mt-2 text-xs text-text-2">@tier.Note</p>
+                <ul class="mt-4 space-y-1.5 border-t border-border pt-3 text-xs text-text-2">
+                    @foreach (var b in tier.Bullets)
+                    {
+                        <li class="font-mono">+ @b</li>
+                    }
+                </ul>
+                <div class="mt-auto pt-4">
+                    @if (tier.Name == "Early Access")
+                    {
+                        <a href="/early-access" class="inline-block w-full rounded border border-accent bg-accent px-3 py-2 text-center text-xs font-medium text-white hover:opacity-90">Join Early Access</a>
+                    }
+                    else if (tier.Name == "Self-Hosted")
+                    {
+                        <a href="/docs/self-hosting" class="inline-block w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Read Docker guide</a>
+                    }
+                    else
+                    {
+                        <a href="#playground" class="inline-block w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Try in playground</a>
+                    }
+                </div>
             </div>
         }
     </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-surface-2 px-4 py-3 text-xs">
+        <code id="selfhost-cmd" class="font-mono text-text">@CopyDeck.SelfHostedDockerCommand</code>
+        <button type="button" data-copy-target="#selfhost-cmd" class="rounded border border-border-strong bg-surface px-2.5 py-1 font-mono text-text hover:border-accent">Copy</button>
+    </div>
 </section>
 
-<section class="mt-12 max-w-3xl">
+<!-- FAQ -->
+<section class="mt-14 max-w-3xl">
     <h2 class="text-lg font-semibold text-text">@CopyDeck.FaqTitle</h2>
     <div class="mt-4 divide-y divide-border rounded border border-border bg-surface">
         @foreach (var item in CopyDeck.Faq)

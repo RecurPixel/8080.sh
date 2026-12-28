@@ -1,0 +1,96 @@
+<div class="rounded border border-border bg-surface p-4" aria-label="Animated webhook filtering pipeline diagram">
+    <div class="mb-2 flex items-center justify-between text-xs">
+        <span class="font-mono font-medium text-text">Live pipeline</span>
+        <span class="font-mono text-text-3">4 events · 2 forwarded · 2 quarantined</span>
+    </div>
+    <svg viewBox="0 0 560 280" class="h-auto w-full" role="img" aria-label="Four webhook events flowing through HMAC verification, PII scrubbing, plain-English scoring, and splitting into Forwarded alerts versus 48-hour Quarantine Log">
+        <!-- Stage rails / connectors -->
+        <path d="M 134 52 H 168 M 134 112 H 168 M 134 172 H 168 M 134 232 H 168" class="pipe-wire" />
+        <path d="M 274 52 H 302 M 274 112 H 302 M 274 172 H 302 M 274 232 H 302" class="pipe-wire" />
+
+        <!-- Split paths: Forwarded (top right) & Quarantined (bottom right) -->
+        <path d="M 392 52 C 414 52, 412 82, 428 82" class="pipe-flow-fwd" />
+        <path d="M 392 172 C 416 172, 410 92, 428 92" class="pipe-flow-fwd pipe-delay-2" />
+        <path d="M 392 112 C 414 112, 412 192, 428 192" class="pipe-flow-quar pipe-delay-1" />
+        <path d="M 392 232 C 416 232, 412 204, 428 204" class="pipe-flow-quar pipe-delay-3" />
+
+        <!-- Column headers -->
+        <text x="8" y="18" class="svg-label">1. INGEST + HMAC</text>
+        <text x="170" y="18" class="svg-label">2. PII SCRUB</text>
+        <text x="304" y="18" class="svg-label">3. SCORE</text>
+        <text x="430" y="18" class="svg-label">4. ROUTE</text>
+
+        <!-- Row 1: invoice.payment_failed (0.94 Forwarded) -->
+        <g>
+            <rect x="6" y="34" width="128" height="36" rx="3" class="pipe-box" />
+            <circle cx="18" cy="52" r="3" class="svg-bar-forwarded pipe-pulse" />
+            <text x="27" y="49" class="pipe-text">invoice.failed</text>
+            <text x="27" y="62" class="svg-label">Stripe · $250</text>
+            <rect x="168" y="34" width="106" height="36" rx="3" class="pipe-box" />
+            <text x="178" y="49" class="pipe-text">allowlist + PII</text>
+            <text x="178" y="62" class="svg-label">email redacted</text>
+            <rect x="302" y="34" width="90" height="36" rx="3" class="pipe-box-fwd" />
+            <text x="314" y="56" class="pipe-score-fwd">0.94</text>
+            <text x="352" y="56" class="svg-label">FWD</text>
+        </g>
+
+        <!-- Row 2: charge.succeeded (0.08 Quarantined) -->
+        <g>
+            <rect x="6" y="94" width="128" height="36" rx="3" class="pipe-box" />
+            <circle cx="18" cy="112" r="3" class="svg-bar-quarantined" />
+            <text x="27" y="109" class="pipe-text">charge.succeeded</text>
+            <text x="27" y="122" class="svg-label">Stripe · $19</text>
+            <rect x="168" y="94" width="106" height="36" rx="3" class="pipe-box" />
+            <text x="178" y="109" class="pipe-text">allowlist + PII</text>
+            <text x="178" y="122" class="svg-label">0 secrets left</text>
+            <rect x="302" y="94" width="90" height="36" rx="3" class="pipe-box-quar" />
+            <text x="314" y="116" class="pipe-score-quar">0.08</text>
+            <text x="352" y="116" class="svg-label">DROP</text>
+        </g>
+
+        <!-- Row 3: NpgsqlException (0.89 Forwarded) -->
+        <g>
+            <rect x="6" y="154" width="128" height="36" rx="3" class="pipe-box" />
+            <circle cx="18" cy="172" r="3" class="svg-bar-forwarded pipe-pulse pipe-delay-2" />
+            <text x="27" y="169" class="pipe-text">NpgsqlException</text>
+            <text x="27" y="182" class="svg-label">Sentry · fatal</text>
+            <rect x="168" y="154" width="106" height="36" rx="3" class="pipe-box" />
+            <text x="178" y="169" class="pipe-text">allowlist + PII</text>
+            <text x="178" y="182" class="svg-label">tokens stripped</text>
+            <rect x="302" y="154" width="90" height="36" rx="3" class="pipe-box-fwd" />
+            <text x="314" y="176" class="pipe-score-fwd">0.89</text>
+            <text x="352" y="176" class="svg-label">FWD</text>
+        </g>
+
+        <!-- Row 4: ResizeObserver (0.11 Quarantined) -->
+        <g>
+            <rect x="6" y="214" width="128" height="36" rx="3" class="pipe-box" />
+            <circle cx="18" cy="232" r="3" class="svg-bar-quarantined" />
+            <text x="27" y="229" class="pipe-text">ResizeObserver</text>
+            <text x="27" y="242" class="svg-label">Sentry · warn</text>
+            <rect x="168" y="214" width="106" height="36" rx="3" class="pipe-box" />
+            <text x="178" y="229" class="pipe-text">allowlist + PII</text>
+            <text x="178" y="242" class="svg-label">0 secrets left</text>
+            <rect x="302" y="214" width="90" height="36" rx="3" class="pipe-box-quar" />
+            <text x="314" y="236" class="pipe-score-quar">0.11</text>
+            <text x="352" y="236" class="svg-label">DROP</text>
+        </g>
+
+        <!-- Animated packets along rails -->
+        <circle cx="151" cy="52" r="2.5" class="svg-bar-forwarded pipe-dot" />
+        <circle cx="151" cy="112" r="2.5" class="svg-bar-quarantined pipe-dot pipe-delay-1" />
+        <circle cx="151" cy="172" r="2.5" class="svg-bar-forwarded pipe-dot pipe-delay-2" />
+        <circle cx="151" cy="232" r="2.5" class="svg-bar-quarantined pipe-dot pipe-delay-3" />
+
+        <!-- Destination cards -->
+        <rect x="428" y="52" width="126" height="72" rx="4" class="pipe-dest-fwd" />
+        <text x="440" y="75" class="pipe-score-fwd">Forwarded</text>
+        <text x="440" y="93" class="pipe-text">Slack / PagerDuty</text>
+        <text x="440" y="109" class="svg-label">9 Notify channels</text>
+
+        <rect x="428" y="162" width="126" height="72" rx="4" class="pipe-dest-quar" />
+        <text x="440" y="185" class="pipe-score-quar">Quarantined</text>
+        <text x="440" y="203" class="pipe-text">48h Quarantine Log</text>
+        <text x="440" y="219" class="svg-label">DROP TABLE TTL</text>
+    </svg>
+</div>

@@ -89,6 +89,9 @@ public static class InfrastructureServiceCollectionExtensions
             opts.JevApiKey = configuration["EIGHTY80_JEV_API_KEY"];
             opts.JevModel = configuration["EIGHTY80_JEV_MODEL"] ?? opts.JevModel;
             opts.JevBaseUrl = configuration["EIGHTY80_JEV_BASE_URL"] ?? opts.JevBaseUrl;
+            opts.OpenAiApiKey = configuration["EIGHTY80_OPENAI_API_KEY"];
+            opts.OpenAiBaseUrl = configuration["EIGHTY80_OPENAI_BASE_URL"];
+            opts.OpenAiModel = configuration["EIGHTY80_OPENAI_MODEL"];
             opts.OllamaBaseUrl = configuration["EIGHTY80_OLLAMA_BASE_URL"] ?? opts.OllamaBaseUrl;
             opts.OllamaModel = configuration["EIGHTY80_OLLAMA_MODEL"] ?? opts.OllamaModel;
         });

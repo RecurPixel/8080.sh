@@ -1,33 +1,67 @@
 @page "/docs/{source?}"
 @model Eighty80.Web.Pages.DocsModel
 @{
-    ViewData["Title"] = Model.Title;
+    ViewData["Title"] = Model.Current.Title;
 }
 
 <div class="grid gap-6 md:grid-cols-4">
-    <aside class="space-y-1 text-xs">
-        <div class="mb-2 font-mono uppercase tracking-wider text-text-3">Sources &amp; Feeds</div>
+    <nav aria-label="Documentation sections" class="space-y-1 text-xs">
+        <div class="mb-2 font-mono uppercase tracking-wider text-text-3">Documentation</div>
         @foreach (var item in Eighty80.Web.Pages.DocsModel.Sources)
         {
-            <a href="/docs/@item.Key" class="block rounded border px-2.5 py-1.5 font-mono @(Model.ActiveSource == item.Key ? "border-accent bg-surface-2 text-text" : "border-transparent text-text-2 hover:text-text")">@item.Label</a>
+            var href = item.Key == "quickstart" ? "/docs" : $"/docs/{item.Key}";
+            <a href="@href"
+               aria-current="@(Model.ActiveSource == item.Key ? "page" : null)"
+               class="block rounded border px-2.5 py-1.5 font-mono @(Model.ActiveSource == item.Key ? "border-accent bg-surface-2 font-medium text-text" : "border-transparent text-text-2 hover:bg-surface-2 hover:text-text")">
+                @item.Label
+            </a>
         }
-    </aside>
-    <article class="rounded border border-border bg-surface p-5 md:col-span-3">
-        <h1 class="text-xl font-semibold text-text">@Model.Title</h1>
-        <p class="mt-2 text-sm text-text-2">@Model.Summary</p>
-        <div class="mt-4 space-y-3 text-xs">
+    </nav>
+
+    <article class="space-y-5 rounded border border-border bg-surface p-6 md:col-span-3">
+        <header class="border-b border-border pb-4">
+            <p class="font-mono text-xs uppercase tracking-wider text-text-3">@Model.Current.Label</p>
+            <h1 class="mt-1 text-xl font-semibold text-text">@Model.Current.Title</h1>
+            <p class="mt-2 text-sm leading-relaxed text-text-2">@Model.Current.Summary</p>
+        </header>
+
+        <section class="space-y-3 text-xs">
             <div>
-                <div class="font-medium text-text-2">Signature / Protocol Header</div>
-                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.HeaderSpec</div>
+                <h2 class="font-medium text-text-2">Signature / Protocol Header</h2>
+                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.HeaderSpec</div>
             </div>
             <div>
-                <div class="font-medium text-text-2">Signing String &amp; Secret</div>
-                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.SigningSpec</div>
+                <h2 class="font-medium text-text-2">Signing String &amp; Configuration</h2>
+                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.SigningSpec</div>
             </div>
-            <div>
-                <div class="font-medium text-text-2">Example curl</div>
-                <pre class="mt-1 overflow-x-auto rounded border border-border bg-surface-2 p-3 font-mono text-text">@Model.CurlExample</pre>
+        </section>
+
+        <section class="text-xs">
+            <h2 class="font-medium text-text-2">Default Allowlist Dot-Paths</h2>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+                @foreach (var path in Model.Current.AllowlistPaths)
+                {
+                    <code class="rounded border border-border bg-surface-2 px-2 py-1 font-mono text-text">@path</code>
+                }
             </div>
-        </div>
+        </section>
+
+        <section class="text-xs">
+            <div class="flex items-center justify-between">
+                <h2 class="font-medium text-text-2">@Model.Current.SnippetLabel</h2>
+                <button type="button" data-copy-target="#doc-snippet" class="rounded border border-border-strong bg-surface-2 px-2.5 py-1 font-mono text-text hover:border-accent">Copy</button>
+            </div>
+            <pre id="doc-snippet" class="mt-1.5 overflow-x-auto rounded border border-border bg-surface-2 p-3 font-mono text-text">@Model.Current.CurlExample.Trim()</pre>
+        </section>
+
+        <section class="text-xs">
+            <h2 class="font-medium text-text-2">Sample Plain-English Rules</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-text-2">
+                @foreach (var rule in Model.Current.SampleRules)
+                {
+                    <li class="font-mono text-text">@rule</li>
+                }
+            </ul>
+        </section>
     </article>
 </div>

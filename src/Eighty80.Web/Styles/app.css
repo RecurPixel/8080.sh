@@ -287,3 +287,54 @@
 .rule-meter-width {
   width: 100%;
 }
+
+/* Animated Hero Pipeline (pure CSS, respects prefers-reduced-motion) */
+.pipe-box { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.pipe-box-fwd { fill: color-mix(in srgb, var(--forwarded) 10%, var(--surface)); stroke: color-mix(in srgb, var(--forwarded) 45%, transparent); stroke-width: 1; }
+.pipe-box-quar { fill: color-mix(in srgb, var(--quarantined) 10%, var(--surface)); stroke: color-mix(in srgb, var(--quarantined) 45%, transparent); stroke-width: 1; }
+.pipe-dest-fwd { fill: color-mix(in srgb, var(--forwarded) 8%, var(--surface)); stroke: var(--forwarded); stroke-width: 1.5; }
+.pipe-dest-quar { fill: color-mix(in srgb, var(--quarantined) 8%, var(--surface)); stroke: var(--border-strong); stroke-width: 1.5; }
+.pipe-text { fill: var(--text); font-size: 10px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 500; }
+.pipe-score-fwd { fill: var(--forwarded); font-size: 11px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 600; }
+.pipe-score-quar { fill: var(--quarantined); font-size: 11px; font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 600; }
+.pipe-wire { fill: none; stroke: var(--border-strong); stroke-width: 1.25; }
+.pipe-flow-fwd { fill: none; stroke: var(--forwarded); stroke-width: 1.5; stroke-dasharray: 5 5; animation: pipe-dash 2.2s linear infinite; }
+.pipe-flow-quar { fill: none; stroke: var(--quarantined); stroke-width: 1.25; stroke-dasharray: 4 6; animation: pipe-dash 3s linear infinite; }
+.pipe-dot { animation: pipe-slide 2.4s ease-in-out infinite; }
+.pipe-pulse { animation: pipe-blink 2s ease-in-out infinite; }
+.pipe-delay-1 { animation-delay: 0.4s; }
+.pipe-delay-2 { animation-delay: 0.8s; }
+.pipe-delay-3 { animation-delay: 1.2s; }
+
+.svg-meter-fill { transition: width 320ms ease-out; }
+
+.alert-card-slack { border-left-color: var(--forwarded); }
+.alert-card-discord { border-left-color: var(--accent); }
+.alert-card-telegram { border-left-color: var(--unscored); }
+
+@keyframes pipe-dash {
+  to { stroke-dashoffset: -20; }
+}
+
+@keyframes pipe-slide {
+  0%, 100% { transform: translateX(-10px); opacity: 0.45; }
+  50% { transform: translateX(10px); opacity: 1; }
+}
+
+@keyframes pipe-blink {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipe-flow-fwd,
+  .pipe-flow-quar,
+  .pipe-dot,
+  .pipe-pulse {
+    animation: none;
+  }
+
+  .svg-meter-fill {
+    transition: none;
+  }
+}

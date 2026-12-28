@@ -235,4 +235,67 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
             Assert.DoesNotContain(rawDestSecret, html, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task Playground_ScoresSubmittedPayloadAndPlainEnglishRule_And_DocsPagesRenderWithCsp()
+    {
+        using var client = fixture.Factory.CreateClient();
+
+        // 1. Stripe declined $250 -> forwarded (demo mode, email scrubbed)
+        var declinedResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
+        {
+            preset = "stripe",
+            ruleMode = "ai",
+            ruleText = "Did a payment over $100 fail?",
+            payloadJson = """{"type":"invoice.payment_failed","data":{"object":{"status":"open","amount_due":25000,"customer_email":"vip@acme.example"}}}""",
+            turnstileToken = ""
+        });
+        Assert.Equal(HttpStatusCode.OK, declinedResp.StatusCode);
+        var declined = await declinedResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("forwarded", declined.GetProperty("route").GetString());
+        Assert.True(declined.GetProperty("isSimulated").GetBoolean());
+        Assert.Equal("demo", declined.GetProperty("provider").GetString());
+        Assert.True(declined.GetProperty("score").GetDouble() >= 0.85);
+        Assert.DoesNotContain("vip@acme.example", declined.GetProperty("cleanedPayload").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(declined.GetProperty("simulationNote").GetString()));
+
+        // 2. Same preset key ("stripe"), different submitted payload ($19 succeeded) -> quarantined (no stale desync)
+        var smallResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
+        {
+            preset = "stripe",
+            ruleMode = "ai",
+            ruleText = "Did a payment over $100 fail?",
+            payloadJson = """{"type":"charge.succeeded","data":{"object":{"status":"succeeded","amount":1900}}}""",
+            turnstileToken = ""
+        });
+        Assert.Equal(HttpStatusCode.OK, smallResp.StatusCode);
+        var small = await smallResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("quarantined", small.GetProperty("route").GetString());
+        Assert.True(small.GetProperty("score").GetDouble() <= 0.20);
+
+        // 3. GitHub leaked secret -> redacted before scoring & routed to forwarded
+        var secretResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
+        {
+            preset = "github",
+            ruleMode = "ai",
+            ruleText = "Does this issue report a leaked credential or security bug?",
+            payloadJson = """{"action":"opened","repository":{"full_name":"acme/api"},"issue":{"title":"Leaked API key sk-live-9x8a7b6c5d4e3f2a in repo"}}""",
+            turnstileToken = ""
+        });
+        Assert.Equal(HttpStatusCode.OK, secretResp.StatusCode);
+        var secret = await secretResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("forwarded", secret.GetProperty("route").GetString());
+        Assert.DoesNotContain("sk-live-9x8a7b6c5d4e3f2a", secret.GetProperty("cleanedPayload").GetString());
+        Assert.True(secret.GetProperty("redactionCount").GetInt32() >= 1);
+
+        // 4. Docs routes return 200 OK with strict CSP nonce (no unsafe-inline)
+        foreach (var path in new[] { "/docs", "/docs/quickstart", "/docs/stripe", "/docs/self-hosting" })
+        {
+            var resp = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var csp = string.Join(" ", resp.Headers.GetValues("Content-Security-Policy"));
+            Assert.Contains("'nonce-", csp);
+            Assert.DoesNotContain("unsafe-inline", csp);
+        }
+    }
 }
