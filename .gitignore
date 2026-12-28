@@ -17,6 +17,9 @@ dp-keys/
 # Local tools & caches
 .tools/
 
+# Local reference PDFs
+/*.pdf
+
 # IDE & OS
 .vs/
 .vscode/

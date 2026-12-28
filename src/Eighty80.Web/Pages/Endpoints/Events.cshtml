@@ -18,17 +18,17 @@
       hx-swap="innerHTML"
       hx-indicator="#events-loading"
       class="mb-4 grid gap-2 rounded border border-border bg-surface p-3 text-xs sm:grid-cols-6">
-    <select name="RouteFilter" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
+    <select name="RouteFilter" aria-label="Filter by route" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
         <option value="">All routes</option>
         @foreach (var r in Enum.GetValues<EventRoute>())
         {
             <option value="@r.ToString().ToLowerInvariant()" selected="@(Model.RouteFilter?.Equals(r.ToString(), StringComparison.OrdinalIgnoreCase) == true)">@r.ToString().ToLowerInvariant()</option>
         }
     </select>
-    <input name="MinScore" type="number" step="0.01" min="0" max="1" value="@Model.MinScore" placeholder="Min score" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
-    <input name="MaxScore" type="number" step="0.01" min="0" max="1" value="@Model.MaxScore" placeholder="Max score" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
-    <input name="FromDate" type="date" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
-    <select name="FeedbackFilter" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
+    <input name="MinScore" aria-label="Minimum score" type="number" step="0.01" min="0" max="1" value="@Model.MinScore" placeholder="Min score" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
+    <input name="MaxScore" aria-label="Maximum score" type="number" step="0.01" min="0" max="1" value="@Model.MaxScore" placeholder="Max score" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
+    <input name="FromDate" aria-label="From date" type="date" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text" />
+    <select name="FeedbackFilter" aria-label="Filter by feedback" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
         <option value="">Any feedback</option>
         <option value="should_have_sent" selected="@(Model.FeedbackFilter == "should_have_sent")">should_have_sent</option>
         <option value="correctly_dropped" selected="@(Model.FeedbackFilter == "correctly_dropped")">correctly_dropped</option>

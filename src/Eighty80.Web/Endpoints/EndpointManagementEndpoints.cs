@@ -4,6 +4,7 @@ using Eighty80.Domain.Entities;
 using Eighty80.Domain.Enums;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Web.Security;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Endpoint = Eighty80.Domain.Entities.Endpoint;
@@ -32,6 +33,7 @@ public static class EndpointManagementEndpoints
         AppDbContext db,
         IOptions<EditionOptions> editionOptions,
         TimeProvider timeProvider,
+        IAntiforgery antiforgery,
         CancellationToken ct)
     {
         string? slug = null;
@@ -41,6 +43,15 @@ public static class EndpointManagementEndpoints
 
         if (isForm)
         {
+            try
+            {
+                await antiforgery.ValidateRequestAsync(httpContext);
+            }
+            catch (AntiforgeryValidationException)
+            {
+                return Results.BadRequest(new { error = "Invalid antiforgery token." });
+            }
+
             var form = await httpContext.Request.ReadFormAsync(ct);
             slug = form["slug"].FirstOrDefault();
             presetRaw = form["preset"].FirstOrDefault();

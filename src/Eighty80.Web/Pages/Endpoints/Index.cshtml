@@ -21,7 +21,7 @@
         <button type="button" data-manage-link-dismiss class="text-xs text-text-3 hover:text-text">Dismiss</button>
     </div>
     <div class="mt-3 flex flex-wrap gap-2">
-        <input type="text" readonly data-manage-link-input class="min-w-[260px] flex-1 rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
+        <input type="text" readonly aria-label="One-time manage link URL" data-manage-link-input class="min-w-[260px] flex-1 rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
         <button type="button" data-manage-link-copy class="rounded border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-white">Copy</button>
         <button type="button" data-manage-link-download class="rounded border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2">Download .txt</button>
     </div>
@@ -111,14 +111,14 @@
                 </div>
             }
             <form method="post" asp-page-handler="AddDestination" asp-route-id="@Model.Endpoint.Id" class="mt-3 grid gap-2 border-t border-border pt-3 sm:grid-cols-4">
-                <select name="channel" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-xs text-text">
+                <select name="channel" aria-label="Destination channel" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-xs text-text">
                     @foreach (var ch in Enum.GetValues<DestinationChannel>())
                     {
                         <option value="@ch">@ch.ToString().ToLowerInvariant()</option>
                     }
                 </select>
-                <input type="text" name="target" placeholder="https://... or chatId/userKey" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text sm:col-span-2" />
-                <input type="password" name="credential" placeholder="Secret/token (opt)" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
+                <input type="text" name="target" aria-label="Destination URL or target" placeholder="https://... or chatId/userKey" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text sm:col-span-2" />
+                <input type="password" name="credential" aria-label="Destination secret or token (optional)" placeholder="Secret/token (opt)" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-xs text-text" />
                 <button type="submit" class="rounded border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-2 sm:col-span-4 sm:justify-self-start">Add destination</button>
             </form>
         </section>

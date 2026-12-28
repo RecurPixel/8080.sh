@@ -1,0 +1,238 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Eighty80.Application.Abstractions;
+using Eighty80.Domain.Entities;
+using Eighty80.Domain.Enums;
+using Eighty80.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Endpoint = Eighty80.Domain.Entities.Endpoint;
+
+namespace Eighty80.IntegrationTests;
+
+[Collection(PostgresCollection.Name)]
+public sealed class Phase5HardeningTests(PostgresFixture fixture)
+{
+    private static string Sha256HexLower(string value) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    [Fact]
+    public async Task Cloud_AtomicQuota_ConcurrencyStress_15ParallelRequests_EnforcesExactLimit5()
+    {
+        var factory = fixture.Factory;
+        var ingestToken = $"ing_stress_{Guid.NewGuid():N}";
+        var manageToken = $"mng_stress_{Guid.NewGuid():N}";
+        var feedToken = $"fed_stress_{Guid.NewGuid():N}";
+        var now = DateTimeOffset.UtcNow;
+        var monthStart = new DateOnly(now.Year, now.Month, 1);
+
+        Guid accountId;
+        Guid endpointId;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var account = new Account
+            {
+                Email = $"quota-stress-{Guid.NewGuid():N}"[..24] + "@example.com",
+                PlanTier = "free",
+                MonthlyQuota = 5,
+                CreatedAt = now
+            };
+            accountId = account.Id;
+
+            var endpoint = new Endpoint
+            {
+                AccountId = accountId,
+                Slug = $"stress-{Guid.NewGuid():N}"[..16],
+                IngestTokenHash = Sha256HexLower(ingestToken),
+                ManageTokenHash = Sha256HexLower(manageToken),
+                FeedTokenHash = Sha256HexLower(feedToken),
+                Status = EndpointStatus.Active,
+                SourcePreset = SourcePreset.Generic,
+                AllowlistPaths = "[\"type\",\"seq\"]",
+                Threshold = 0.80f,
+                ReviewFloor = 0.45f,
+                MaxAlertsPerMin = 10,
+                AiProvider = "rules",
+                ActiveRuleVersion = 1,
+                CreatedAt = now
+            };
+            endpointId = endpoint.Id;
+
+            db.Accounts.Add(account);
+            db.Endpoints.Add(endpoint);
+            db.EndpointRules.Add(new EndpointRule
+            {
+                EndpointId = endpointId,
+                Version = 1,
+                RuleText = "type == alert",
+                RuleMode = "deterministic_path",
+                CreatedAt = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        // Fire 15 distinct concurrent ingest requests against monthly_quota = 5
+        var tasks = Enumerable.Range(1, 15).Select(i =>
+        {
+            var payload = JsonSerializer.Serialize(new { type = "alert", seq = i, nonce = Guid.NewGuid().ToString("N") });
+            var req = new HttpRequestMessage(HttpMethod.Post, $"/in/{ingestToken}")
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+            return client.SendAsync(req);
+        }).ToArray();
+
+        var responses = await Task.WhenAll(tasks);
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Accepted, r.StatusCode));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var usage = await db.AccountUsageMonthly.AsNoTracking()
+                .SingleAsync(u => u.AccountId == accountId && u.MonthStart == monthStart);
+            Assert.Equal(5, usage.EventsIngested);
+
+            var scoreJobs = await db.OutboxJobs.AsNoTracking()
+                .CountAsync(j => j.EndpointId == endpointId && j.JobType == OutboxJobType.ScoreEvent);
+            Assert.Equal(5, scoreJobs);
+
+            var events = await db.Events.AsNoTracking()
+                .Where(e => e.EndpointId == endpointId)
+                .ToListAsync();
+            Assert.Equal(15, events.Count);
+            Assert.Equal(10, events.Count(e => e.Route == EventRoute.Held));
+            Assert.Equal(5, events.Count(e => e.Route != EventRoute.Held));
+        }
+    }
+
+    [Fact]
+    public async Task Csrf_Antiforgery_RejectsBrowserPostWithoutToken_And_NoSecretsLeakInHtml()
+    {
+        var factory = fixture.Factory;
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = true,
+            AllowAutoRedirect = false
+        });
+
+        const string rawHmacSecret = "whsec_phase5_super_secret_hmac_value";
+        const string rawByokKey = "sk-phase5-super-secret-byok-api-key";
+        const string rawDestSecret = "https://hooks.example.test/super-secret-webhook-token-xyz";
+
+        var createResp = await client.PostAsJsonAsync("/api/v1/endpoints", new
+        {
+            slug = $"csrf-{Guid.NewGuid():N}"[..14],
+            preset = "stripe",
+            ruleText = "type == invoice.payment_failed"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var created = await createResp.Content.ReadFromJsonAsync<JsonElement>();
+        var epId = created.GetProperty("id").GetGuid();
+        var manageToken = created.GetProperty("manageToken").GetString()!;
+
+        Guid eventId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var protector = scope.ServiceProvider.GetRequiredService<ISecretProtector>();
+            var ep = await db.Endpoints.SingleAsync(e => e.Id == epId);
+            ep.HmacSecretEnc = protector.ProtectString(rawHmacSecret, "endpoints", epId, "hmac_secret_enc");
+            ep.AiApiKeyEnc = protector.ProtectString(rawByokKey, "endpoints", epId, "ai_api_key_enc");
+
+            var destId = Guid.CreateVersion7();
+            var destConfig = JsonSerializer.Serialize(new { url = rawDestSecret });
+            db.Destinations.Add(new Destination
+            {
+                Id = destId,
+                EndpointId = epId,
+                Channel = DestinationChannel.Webhook,
+                ConfigJsonEnc = protector.ProtectString(destConfig, "destinations", destId, "config_json_enc"),
+                Enabled = true
+            });
+
+            var ev = new WebhookEvent
+            {
+                EndpointId = epId,
+                SourceLabel = "invoice.payment_failed",
+                RuleVersion = 1,
+                Route = EventRoute.Quarantined,
+                Score = 0.25f,
+                ReceivedAt = DateTimeOffset.UtcNow
+            };
+            eventId = ev.Id;
+            db.Events.Add(ev);
+            await db.SaveChangesAsync();
+        }
+
+        // Exchange manage token for HttpOnly session cookie
+        var sessResp = await client.PostAsJsonAsync($"/e/{epId}/session", new { token = manageToken });
+        Assert.Equal(HttpStatusCode.OK, sessResp.StatusCode);
+
+        // 1. POST /early-access without CSRF token -> 400
+        var eaResp = await client.PostAsync("/early-access", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["email"] = "csrf-test@example.com"
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, eaResp.StatusCode);
+
+        // 2. POST /e/{id}?handler=UpdateRule with valid session cookie but missing CSRF token -> 400
+        var ruleResp = await client.PostAsync($"/e/{epId}?handler=UpdateRule", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["ruleText"] = "type == tampered",
+            ["threshold"] = "0.80",
+            ["reviewFloor"] = "0.45"
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, ruleResp.StatusCode);
+
+        // 3. POST /e/{id}/events/{eventId}/feedback without CSRF token -> 400
+        var fbResp = await client.PostAsync($"/e/{epId}/events/{eventId}/feedback", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["feedback"] = "should_have_sent"
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, fbResp.StatusCode);
+
+        // 4. POST /e/{id}/settings?handler=TogglePause without CSRF token -> 400
+        var pauseResp = await client.PostAsync($"/e/{epId}/settings?handler=TogglePause", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal(HttpStatusCode.BadRequest, pauseResp.StatusCode);
+
+        // 5. POST /logout without CSRF token -> 400
+        var logoutResp = await client.PostAsync("/logout", new FormUrlEncodedContent(new Dictionary<string, string>()));
+        Assert.Equal(HttpStatusCode.BadRequest, logoutResp.StatusCode);
+
+        // 6. DELETE /api/v1/endpoints/{id} (cookie-authenticated) without CSRF token -> 400
+        var delResp = await client.DeleteAsync($"/api/v1/endpoints/{epId}");
+        Assert.Equal(HttpStatusCode.BadRequest, delResp.StatusCode);
+
+        // 7. POST /api/v1/endpoints (form submit) without CSRF token -> 400
+        var formCreateResp = await client.PostAsync("/api/v1/endpoints", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["preset"] = "stripe",
+            ["ruleText"] = "type == test"
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, formCreateResp.StatusCode);
+
+        // 8. Secret-leak check: neither /e/{id} nor /e/{id}/settings echoes raw HMAC, BYOK key, or destination secret URL
+        var dashHtml = await client.GetStringAsync($"/e/{epId}");
+        var settingsHtml = await client.GetStringAsync($"/e/{epId}/settings");
+
+        foreach (var html in new[] { dashHtml, settingsHtml })
+        {
+            Assert.DoesNotContain(rawHmacSecret, html, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawByokKey, html, StringComparison.Ordinal);
+            Assert.DoesNotContain(rawDestSecret, html, StringComparison.Ordinal);
+        }
+    }
+}

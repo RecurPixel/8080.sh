@@ -12,6 +12,7 @@
     <div class="flex gap-2 text-xs">
         <a href="/admin/notify" class="rounded border border-border-strong bg-surface-2 px-3 py-1.5 font-mono text-text hover:border-accent">/admin/notify</a>
         <form method="post" action="/logout">
+            @Html.AntiForgeryToken()
             <button type="submit" class="rounded border border-border bg-surface px-3 py-1.5 text-text-2 hover:text-text">Sign out</button>
         </form>
     </div>
@@ -28,14 +29,14 @@
 <section class="mb-6 rounded border border-border bg-surface p-4">
     <h2 class="text-sm font-semibold text-text">Create endpoint</h2>
     <form method="post" asp-page-handler="Create" class="mt-3 grid gap-2 text-xs sm:grid-cols-4">
-        <input name="slug" type="text" placeholder="slug (optional)" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-text" />
-        <select name="preset" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
+        <input name="slug" type="text" aria-label="Endpoint slug" placeholder="slug (optional)" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-text" />
+        <select name="preset" aria-label="Source preset" class="rounded border border-border bg-surface-2 px-2 py-1.5 font-mono text-text">
             @foreach (var p in Enum.GetValues<SourcePreset>())
             {
                 <option value="@p">@p.ToString().ToLowerInvariant()</option>
             }
         </select>
-        <input name="ruleText" type="text" maxlength="200" placeholder="type == invoice.payment_failed" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-text sm:col-span-2" />
+        <input name="ruleText" type="text" aria-label="Rule text" maxlength="200" placeholder="type == invoice.payment_failed" class="rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-text sm:col-span-2" />
         <button type="submit" class="rounded border border-accent bg-accent px-3 py-1.5 font-medium text-white sm:justify-self-start">Create</button>
     </form>
 </section>

@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Endpoint = Eighty80.Domain.Entities.Endpoint;
 
 namespace Eighty80.IntegrationTests;
@@ -325,7 +326,6 @@ public sealed class Phase2EndToEndTests(PostgresFixture fixture)
     public async Task ConcurrentSkipLockedWorkers_ClaimZeroDuplicates_And_AnalyticsBatchFlushMatchesExactly()
     {
         var factory = fixture.Factory;
-        var worker = factory.Services.GetRequiredService<PostgresOutboxWorker>();
         var analytics = factory.Services.GetRequiredService<IAnalyticsCollector>();
 
         var endpoint = new Endpoint
@@ -339,53 +339,99 @@ public sealed class Phase2EndToEndTests(PostgresFixture fixture)
             ActiveRuleVersion = 1
         };
 
-        // Insert 25 future-excluded? No, use a distinct job_type='paddle_sync' with next_run_at slightly in past
-        // so the background worker might race? Even safer: insert with next_run_at = now() and immediately claim
-        // using 5 concurrent ClaimBatchAsync calls after setting a unique marker endpoint.
-        var jobIds = new List<Guid>();
+        // Run the 5-worker SKIP LOCKED claim test against an isolated PostgreSQL 17 database
+        // (no background PostgresOutboxWorker running against it) so assertions are deterministic.
+        var isolatedDbName = $"eighty80_sl_{Guid.NewGuid():N}"[..24];
+        var adminConnBuilder = new NpgsqlConnectionStringBuilder(fixture.ConnectionString);
+        var isolatedConnBuilder = new NpgsqlConnectionStringBuilder(fixture.ConnectionString)
+        {
+            Database = isolatedDbName
+        };
+        var isolatedConnString = isolatedConnBuilder.ConnectionString;
+
+        await using (var adminConn = new NpgsqlConnection(adminConnBuilder.ConnectionString))
+        {
+            await adminConn.OpenAsync();
+            await using var createCmd = new NpgsqlCommand($"CREATE DATABASE \"{isolatedDbName}\";", adminConn);
+            await createCmd.ExecuteNonQueryAsync();
+        }
+
+        try
+        {
+            var isolatedServices = new ServiceCollection();
+            isolatedServices.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(isolatedConnString));
+            await using var isolatedProvider = isolatedServices.BuildServiceProvider();
+
+            var jobIds = new List<Guid>(25);
+            await using (var scope = isolatedProvider.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await db.Database.MigrateAsync();
+
+                db.Endpoints.Add(new Endpoint
+                {
+                    Id = endpoint.Id,
+                    Slug = endpoint.Slug,
+                    IngestTokenHash = endpoint.IngestTokenHash,
+                    ManageTokenHash = endpoint.ManageTokenHash,
+                    FeedTokenHash = endpoint.FeedTokenHash,
+                    SourcePreset = endpoint.SourcePreset,
+                    AiProvider = endpoint.AiProvider,
+                    ActiveRuleVersion = endpoint.ActiveRuleVersion
+                });
+
+                for (var i = 0; i < 25; i++)
+                {
+                    var id = Guid.CreateVersion7();
+                    jobIds.Add(id);
+                    db.OutboxJobs.Add(new OutboxJob
+                    {
+                        Id = id,
+                        DeliveryId = Guid.CreateVersion7(),
+                        JobType = OutboxJobType.PaddleSync,
+                        EndpointId = endpoint.Id,
+                        Status = OutboxStatus.Queued,
+                        NextRunAt = DateTimeOffset.UtcNow.AddMinutes(-5)
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
+
+            var isolatedScopeFactory = isolatedProvider.GetRequiredService<IServiceScopeFactory>();
+            var isolatedWorker = ActivatorUtilities.CreateInstance<PostgresOutboxWorker>(
+                factory.Services,
+                isolatedScopeFactory);
+
+            var claimTasks = Enumerable.Range(0, 5)
+                .Select(_ => isolatedWorker.ClaimBatchAsync(5))
+                .ToArray();
+            var results = await Task.WhenAll(claimTasks);
+
+            var claimed = results.SelectMany(x => x).ToList();
+            var claimedIds = claimed.Select(x => x.Id).ToList();
+
+            Assert.Equal(25, claimedIds.Count);
+            Assert.Equal(25, claimedIds.Distinct().Count());
+            Assert.True(claimedIds.ToHashSet().SetEquals(jobIds));
+        }
+        finally
+        {
+            NpgsqlConnection.ClearPool(new NpgsqlConnection(isolatedConnString));
+            await using var adminConn = new NpgsqlConnection(adminConnBuilder.ConnectionString);
+            await adminConn.OpenAsync();
+            await using var dropCmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{isolatedDbName}\" WITH (FORCE);", adminConn);
+            await dropCmd.ExecuteNonQueryAsync();
+        }
+
+        // Analytics batch flush math verification on primary DB
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.Endpoints.Add(endpoint);
-            for (var i = 0; i < 25; i++)
-            {
-                var id = Guid.CreateVersion7();
-                jobIds.Add(id);
-                db.OutboxJobs.Add(new OutboxJob
-                {
-                    Id = id,
-                    DeliveryId = Guid.CreateVersion7(),
-                    JobType = OutboxJobType.PaddleSync,
-                    EndpointId = endpoint.Id,
-                    Status = OutboxStatus.Queued,
-                    NextRunAt = DateTimeOffset.UtcNow.AddMinutes(-5)
-                });
-            }
-
             await db.SaveChangesAsync();
         }
 
-        var claimTasks = Enumerable.Range(0, 5)
-            .Select(_ => worker.ClaimBatchAsync(5))
-            .ToArray();
-        var results = await Task.WhenAll(claimTasks);
-
-        var claimed = results.SelectMany(x => x).ToList();
-        var claimedIds = claimed.Select(x => x.Id).ToList();
-
-        Assert.Equal(claimedIds.Count, claimedIds.Distinct().Count());
-        Assert.True(claimedIds.Intersect(jobIds).Count() >= 20, "Concurrent workers should claim queued jobs without duplicates.");
-
-        // Mark claimed paddle_sync jobs done so background worker doesn't log unknown job_type warnings
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            await db.OutboxJobs
-                .Where(j => jobIds.Contains(j.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, OutboxStatus.Done));
-        }
-
-        // Analytics batch flush math verification
         var hour = new DateTimeOffset(2026, 12, 28, 3, 0, 0, TimeSpan.Zero);
         analytics.Record(new AnalyticsSample(endpoint.Id, hour.AddMinutes(1), EventRoute.Forwarded, 0.91f, 40));
         analytics.Record(new AnalyticsSample(endpoint.Id, hour.AddMinutes(2), EventRoute.Review, 0.55f, 60));

@@ -200,8 +200,15 @@ public static class SvgAnalyticsRenderer
         var floorX = Math.Clamp(reviewFloor, 0f, 1f) * width;
         var threshX = Math.Clamp(threshold, 0f, 1f) * width;
         var ariaVal = score.HasValue ? clamped.ToString("0.00", CultureInfo.InvariantCulture) : "0";
+        var ariaValueText = !score.HasValue
+            ? "Unscored"
+            : clamped >= threshold
+                ? $"Score {ariaVal} of 1.00 (forwarded)"
+                : clamped >= reviewFloor
+                    ? $"Score {ariaVal} of 1.00 (review)"
+                    : $"Score {ariaVal} of 1.00 (quarantined)";
 
         return FormattableString.Invariant(
-            $"<svg viewBox=\"0 0 {width} {height}\" class=\"w-full max-w-[180px] h-4\" role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"{ariaVal}\" aria-label=\"Event score meter\"><rect x=\"0\" y=\"{barY}\" width=\"{width}\" height=\"{barH}\" rx=\"2\" class=\"svg-meter-bg\" /><rect x=\"0\" y=\"{barY}\" width=\"{fillW:F1}\" height=\"{barH}\" rx=\"2\" class=\"{fillCls}\" /><line x1=\"{floorX:F1}\" y1=\"1\" x2=\"{floorX:F1}\" y2=\"15\" class=\"svg-tick-floor\" /><line x1=\"{threshX:F1}\" y1=\"1\" x2=\"{threshX:F1}\" y2=\"15\" class=\"svg-tick-threshold\" /></svg>");
+            $"<svg viewBox=\"0 0 {width} {height}\" class=\"w-full max-w-[180px] h-4\" role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"{ariaVal}\" aria-valuetext=\"{ariaValueText}\" aria-label=\"Event score meter\"><rect x=\"0\" y=\"{barY}\" width=\"{width}\" height=\"{barH}\" rx=\"2\" class=\"svg-meter-bg\" /><rect x=\"0\" y=\"{barY}\" width=\"{fillW:F1}\" height=\"{barH}\" rx=\"2\" class=\"{fillCls}\" /><line x1=\"{floorX:F1}\" y1=\"1\" x2=\"{floorX:F1}\" y2=\"15\" class=\"svg-tick-floor\" /><line x1=\"{threshX:F1}\" y1=\"1\" x2=\"{threshX:F1}\" y2=\"15\" class=\"svg-tick-threshold\" /></svg>");
     }
 }

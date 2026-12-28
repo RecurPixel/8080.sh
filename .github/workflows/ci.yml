@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build Tailwind CSS v4 and verify asset budget (< 100 KB)
+        run: |
+          chmod +x scripts/build-css.sh
+          ./scripts/build-css.sh
+          APP_CSS=$(stat -c%s src/Eighty80.Web/wwwroot/css/app.css)
+          APP_JS=$(stat -c%s src/Eighty80.Web/wwwroot/js/app.js)
+          HTMX_JS=$(stat -c%s src/Eighty80.Web/wwwroot/vendor/htmx.min.js)
+          TOTAL=$((APP_CSS + APP_JS + HTMX_JS))
+          echo "app.css=${APP_CSS}B app.js=${APP_JS}B htmx.min.js=${HTMX_JS}B total=${TOTAL}B"
+          test "${TOTAL}" -lt 102400
+
+      - name: Restore
+        run: dotnet restore Eighty80.sln
+
+      - name: Build (Release, WarningsAsErrors)
+        run: dotnet build Eighty80.sln --configuration Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test tests/Eighty80.UnitTests/Eighty80.UnitTests.csproj --configuration Release --no-build
+
+      - name: Integration tests (PostgreSQL 17 Testcontainers)
+        run: dotnet test tests/Eighty80.IntegrationTests/Eighty80.IntegrationTests.csproj --configuration Release --no-build
+
+      - name: Docker build
+        run: docker build -t eighty80:ci .

@@ -48,8 +48,7 @@ USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_gcServer=0 \
     DOTNET_GCConserveMemory=5 \
-    DOTNET_GCHeapHardLimit=0xC800000 \
-    EIGHTY80_KEY_RING_PATH=/app/keys
+    DOTNET_GCHeapHardLimit=0xC800000
 
 EXPOSE 8080
 
