@@ -1,10 +1,32 @@
 @page "/"
 @model Eighty80.Web.Pages.IndexModel
+@inject Microsoft.Extensions.Options.IOptions<Eighty80.Application.Options.EditionOptions> EditionOptions
 @{
     ViewData["Title"] = CopyDeck.Tagline;
+    ViewData["Description"] = "Plain-English alert filter for noisy webhooks. Verify raw-byte HMAC signatures, scrub PII, score every event with one rule, and keep dropped payloads for 48 hours.";
+    ViewData["CanonicalPath"] = "/";
     var firstPreset = CopyDeck.PlaygroundPresets[0];
+    var nonce = CspNonceMiddleware.GetNonce(HttpContext);
+    var siteBaseUrl = EditionOptions.Value.ResolvePublicBaseUrl(HttpContext.Request.Scheme, HttpContext.Request.Host.ToString());
+    var jsonLd = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+    {
+        ["@context"] = "https://schema.org",
+        ["@type"] = "SoftwareApplication",
+        ["name"] = "8080.sh",
+        ["applicationCategory"] = "DeveloperApplication",
+        ["operatingSystem"] = "Linux, Docker",
+        ["url"] = $"{siteBaseUrl}/",
+        ["description"] = "Plain-English alert filter and reliable router for noisy webhooks with raw-byte HMAC verification, 4-stage PII scrubbing, and a 48-hour quarantine log.",
+        ["offers"] = new Dictionary<string, string>
+        {
+            ["@type"] = "Offer",
+            ["price"] = "0",
+            ["priceCurrency"] = "USD"
+        }
+    });
 }
 @section Head {
+    <script type="application/ld+json" nonce="@nonce">@Html.Raw(jsonLd)</script>
     @if (Model.TurnstileEnabled)
     {
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
@@ -309,7 +331,14 @@
                 <div class="mt-auto pt-4">
                     @if (tier.Name == "Pro")
                     {
-                        <a href="/signin" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Sign in for Early Access</a>
+                        if (EditionOptions.Value.IsSelfHosted)
+                        {
+                            <a href="https://8080.sh/signin" target="_blank" rel="noopener" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Sign in for Early Access</a>
+                        }
+                        else
+                        {
+                            <a href="/signin" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Sign in for Early Access</a>
+                        }
                     }
                     else if (tier.Name == "Self-Hosted")
                     {

@@ -2,6 +2,7 @@
 @model Eighty80.Web.Pages.ErrorModel
 @{
     ViewData["Title"] = $"Error {Model.Code}";
+    ViewData["NoIndex"] = true;
 }
 <div class="max-w-lg rounded border border-border bg-surface p-6">
     <p class="font-mono text-xs text-text-3">HTTP @Model.Code</p>

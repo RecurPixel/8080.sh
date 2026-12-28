@@ -2,6 +2,7 @@
 @model Eighty80.Web.Pages.My.MyEndpointsModel
 @{
     ViewData["Title"] = "My endpoints";
+    ViewData["NoIndex"] = true;
     var barClass = Model.UsagePercent >= 80 ? "svg-bar-review" : "svg-bar-forwarded";
 }
 

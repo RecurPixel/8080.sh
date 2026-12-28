@@ -1,0 +1,21 @@
+{
+  "name": "8080.sh",
+  "short_name": "8080.sh",
+  "description": "Plain-English alert filter for noisy webhooks.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0F766E",
+  "background_color": "#0B0D10",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -8,6 +8,7 @@
 }
 @{
     ViewData["Title"] = $"Settings · {Model.Endpoint.Slug}";
+    ViewData["NoIndex"] = true;
     var allowlistDisplay = string.Join(", ", System.Text.Json.JsonSerializer.Deserialize<string[]>(Model.Endpoint.AllowlistPaths) ?? []);
 }
 

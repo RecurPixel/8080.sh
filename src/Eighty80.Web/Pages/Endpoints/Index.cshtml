@@ -8,6 +8,7 @@
 }
 @{
     ViewData["Title"] = Model.Endpoint.Slug;
+    ViewData["NoIndex"] = true;
 }
 
 @await Html.PartialAsync("_EndpointNav", (Model.Endpoint.Id, "dashboard", Model.Endpoint.Slug, Model.Endpoint.Status))

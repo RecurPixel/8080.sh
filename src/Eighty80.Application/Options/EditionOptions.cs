@@ -12,6 +12,7 @@ public sealed class EditionOptions
     public string? DataProtectionKeysPath { get; set; }
     public bool AutoMigrateOnBoot { get; set; } = true;
     public bool AllowHttpDestinations { get; set; }
+    public string? PublicBaseUrl { get; set; }
 
     public bool IsCloud => Mode == EditionMode.Cloud;
     public bool IsSelfHosted => Mode == EditionMode.SelfHosted;
@@ -22,6 +23,11 @@ public sealed class EditionOptions
     public bool OllamaEnabled => IsSelfHosted;
     public bool QuotasEnforced => IsCloud;
     public bool EffectiveAllowHttpDestinations => IsSelfHosted && AllowHttpDestinations;
+
+    public string ResolvePublicBaseUrl(string requestScheme, string requestHost) =>
+        !string.IsNullOrWhiteSpace(PublicBaseUrl)
+            ? PublicBaseUrl.Trim().TrimEnd('/')
+            : $"{requestScheme}://{requestHost}";
 
     public static EditionMode ParseMode(string? raw, bool requireExplicit = false)
     {

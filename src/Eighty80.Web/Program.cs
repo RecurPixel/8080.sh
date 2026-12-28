@@ -42,7 +42,10 @@ var editionOptions = new EditionOptions
         : editionMode == EditionMode.SelfHosted,
     AllowHttpDestinations = editionMode == EditionMode.SelfHosted &&
         bool.TryParse(builder.Configuration["EIGHTY80_ALLOW_HTTP_DESTINATIONS"], out var allowHttp) &&
-        allowHttp
+        allowHttp,
+    PublicBaseUrl = string.IsNullOrWhiteSpace(builder.Configuration["EIGHTY80_PUBLIC_URL"])
+        ? null
+        : builder.Configuration["EIGHTY80_PUBLIC_URL"]!.Trim().TrimEnd('/')
 };
 editionOptions.Validate();
 builder.Services.Configure<EditionOptions>(opts =>
@@ -53,6 +56,7 @@ builder.Services.Configure<EditionOptions>(opts =>
     opts.DataProtectionKeysPath = editionOptions.DataProtectionKeysPath;
     opts.AutoMigrateOnBoot = editionOptions.AutoMigrateOnBoot;
     opts.AllowHttpDestinations = editionOptions.AllowHttpDestinations;
+    opts.PublicBaseUrl = editionOptions.PublicBaseUrl;
 });
 
 // 2. Parse and validate master key (fails fast in non-Development if missing or invalid)
@@ -401,6 +405,7 @@ app.MapGdprEndpoints();
 app.MapLocalAuthEndpoints();
 app.MapCloudAuthEndpoints();
 app.MapCloudOpsEndpoints();
+app.MapSeoEndpoints();
 
 // Phase 3 Razor Pages
 app.MapRazorPages();

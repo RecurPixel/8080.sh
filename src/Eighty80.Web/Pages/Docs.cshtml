@@ -2,6 +2,8 @@
 @model Eighty80.Web.Pages.DocsModel
 @{
     ViewData["Title"] = Model.Current.Title;
+    ViewData["Description"] = Model.Current.Summary;
+    ViewData["CanonicalPath"] = Model.ActiveSource == "quickstart" ? "/docs" : $"/docs/{Model.ActiveSource}";
 }
 
 <div class="grid gap-6 md:grid-cols-4">
