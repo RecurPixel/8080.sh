@@ -11,6 +11,7 @@ public sealed class EditionOptions
     public int EventMetadataRetentionDays { get; set; } = 30;
     public string? DataProtectionKeysPath { get; set; }
     public bool AutoMigrateOnBoot { get; set; } = true;
+    public bool AllowHttpDestinations { get; set; }
 
     public bool IsCloud => Mode == EditionMode.Cloud;
     public bool IsSelfHosted => Mode == EditionMode.SelfHosted;
@@ -20,6 +21,7 @@ public sealed class EditionOptions
     public bool LocalAdminAuthEnabled => IsSelfHosted;
     public bool OllamaEnabled => IsSelfHosted;
     public bool QuotasEnforced => IsCloud;
+    public bool EffectiveAllowHttpDestinations => IsSelfHosted && AllowHttpDestinations;
 
     public static EditionMode ParseMode(string? raw, bool requireExplicit = false)
     {

@@ -14,6 +14,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Quartz;
 using RecurPixel.Notify;
+using RecurPixel.Notify.Configuration;
 using RecurPixel.Notify.Dashboard.EfCore;
 
 namespace Eighty80.Infrastructure.DependencyInjection;
@@ -173,7 +174,19 @@ public static class InfrastructureServiceCollectionExtensions
 
         // RecurPixel.Notify v0.4.0 — dynamic parameterless registration (zero static credentials)
         services.AddRecurPixelNotify(_ => { }, _ => { });
-        services.AddWebhookChannel();
+        if (editionOptions.EffectiveAllowHttpDestinations)
+        {
+            services.AddWebhookChannel(new WebhookOptions
+            {
+                AllowDynamicOverrides = true,
+                AllowHttp = true,
+                AllowPrivateNetworks = true
+            });
+        }
+        else
+        {
+            services.AddWebhookChannel();
+        }
         services.AddSlackChannel();
         services.AddDiscordChannel();
         services.AddTeamsChannel();

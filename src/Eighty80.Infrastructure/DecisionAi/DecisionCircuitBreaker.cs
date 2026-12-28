@@ -29,6 +29,16 @@ public sealed class DecisionCircuitBreaker(TimeProvider timeProvider)
     private readonly ConcurrentDictionary<string, ProviderBreaker> _breakers = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<Guid, DegradedEndpointWindow> _degradedWindows = new();
 
+    public static string GetBreakerKey(string providerKey, Guid endpointId, bool hasByok)
+    {
+        if (hasByok || providerKey.Equals(OpenAiCompatDecisionEngine.Key, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"byok:{providerKey.Trim().ToLowerInvariant()}:{endpointId:N}";
+        }
+
+        return providerKey.Trim().ToLowerInvariant();
+    }
+
     public CircuitBreakerState GetState(string providerKey)
     {
         var breaker = _breakers.GetOrAdd(providerKey, _ => new ProviderBreaker());
@@ -148,10 +158,14 @@ public sealed class DecisionCircuitBreaker(TimeProvider timeProvider)
         }
     }
 
-    public IReadOnlyList<DegradedRecoverySummary> DrainRecoverySummaries()
+    public IReadOnlyList<DegradedRecoverySummary> DrainRecoverySummaries(Guid? onlyEndpointId = null)
     {
         var summaries = new List<DegradedRecoverySummary>();
-        foreach (var endpointId in _degradedWindows.Keys.ToList())
+        var keys = onlyEndpointId.HasValue
+            ? [onlyEndpointId.Value]
+            : _degradedWindows.Keys.ToList();
+
+        foreach (var endpointId in keys)
         {
             if (_degradedWindows.TryRemove(endpointId, out var window))
             {

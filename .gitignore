@@ -17,6 +17,10 @@ dp-keys/
 # Local tools & caches
 .tools/
 
+# Backups & dumps
+backups/
+*.dump
+
 # Local reference PDFs
 /*.pdf
 

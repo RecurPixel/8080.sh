@@ -38,7 +38,10 @@ var editionOptions = new EditionOptions
         ?? builder.Configuration["EIGHTY80_DP_KEYS_PATH"],
     AutoMigrateOnBoot = bool.TryParse(builder.Configuration["EIGHTY80_AUTO_MIGRATE"], out var autoMigrate)
         ? autoMigrate
-        : editionMode == EditionMode.SelfHosted
+        : editionMode == EditionMode.SelfHosted,
+    AllowHttpDestinations = editionMode == EditionMode.SelfHosted &&
+        bool.TryParse(builder.Configuration["EIGHTY80_ALLOW_HTTP_DESTINATIONS"], out var allowHttp) &&
+        allowHttp
 };
 editionOptions.Validate();
 builder.Services.Configure<EditionOptions>(opts =>
@@ -48,6 +51,7 @@ builder.Services.Configure<EditionOptions>(opts =>
     opts.EventMetadataRetentionDays = editionOptions.EventMetadataRetentionDays;
     opts.DataProtectionKeysPath = editionOptions.DataProtectionKeysPath;
     opts.AutoMigrateOnBoot = editionOptions.AutoMigrateOnBoot;
+    opts.AllowHttpDestinations = editionOptions.AllowHttpDestinations;
 });
 
 // 2. Parse and validate master key (fails fast in non-Development if missing or invalid)

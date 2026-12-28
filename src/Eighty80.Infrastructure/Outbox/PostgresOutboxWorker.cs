@@ -225,6 +225,9 @@ public sealed class PostgresOutboxWorker(
             byok = new ProviderCredentials(endpoint.AiEndpointUrl, endpoint.AiModel, apiKey);
         }
 
+        var isByok = byok is not null || providerKey.Equals(OpenAiCompatDecisionEngine.Key, StringComparison.OrdinalIgnoreCase);
+        var breakerKey = DecisionCircuitBreaker.GetBreakerKey(providerKey, endpoint.Id, isByok);
+
         float? score = null;
         int? decisionMs = null;
         int? tokensIn = null;
@@ -232,7 +235,7 @@ public sealed class PostgresOutboxWorker(
         bool recoveredFromOpen = false;
         string aiProviderUsed = providerKey;
 
-        if (!circuitBreaker.TryAcquireCall(providerKey, out _))
+        if (!circuitBreaker.TryAcquireCall(breakerKey, out _))
         {
             route = circuitBreaker.TryAllowDegradedUnscored(endpoint.Id)
                 ? EventRoute.Unscored
@@ -251,14 +254,14 @@ public sealed class PostgresOutboxWorker(
 
             if (result.Degraded || result.Score is null)
             {
-                circuitBreaker.RecordFailure(providerKey);
+                circuitBreaker.RecordFailure(breakerKey);
                 route = circuitBreaker.TryAllowDegradedUnscored(endpoint.Id)
                     ? EventRoute.Unscored
                     : EventRoute.Held;
             }
             else
             {
-                circuitBreaker.RecordSuccess(providerKey, out recoveredFromOpen);
+                circuitBreaker.RecordSuccess(breakerKey, out recoveredFromOpen);
                 score = result.Score.Value;
                 route = score.Value >= endpoint.Threshold
                     ? EventRoute.Forwarded
@@ -315,7 +318,7 @@ public sealed class PostgresOutboxWorker(
 
         if (recoveredFromOpen)
         {
-            var summaries = circuitBreaker.DrainRecoverySummaries();
+            var summaries = circuitBreaker.DrainRecoverySummaries(onlyEndpointId: isByok ? endpoint.Id : null);
             foreach (var summary in summaries)
             {
                 var recoveryJobId = await outboxEnqueuer.EnqueueBurstDigestAsync(summary.EndpointId, ct: ct);
