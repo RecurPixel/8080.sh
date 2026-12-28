@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Admin sign in";
 }
-<div class="mx-auto max-w-sm rounded border border-border bg-surface p-6">
+<div class="mx-auto my-8 max-w-sm rounded-md border border-border bg-surface p-6 shadow-md">
     <h1 class="text-lg font-semibold text-text">Self-hosted admin login</h1>
     <p class="mt-1 text-xs text-text-2">Sign in to manage local endpoints and delivery logs.</p>
 
@@ -22,6 +22,6 @@
             <label for="login-password" class="mb-1 block text-text-2">Password</label>
             <input id="login-password" name="password" type="password" required autocomplete="current-password" class="w-full rounded border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-text" />
         </div>
-        <button type="submit" class="w-full rounded border border-accent bg-accent px-3 py-2 font-medium text-white hover:opacity-90">Sign in</button>
+        <button type="submit" class="btn-primary w-full rounded px-3 py-2 font-medium">Sign in</button>
     </form>
 </div>

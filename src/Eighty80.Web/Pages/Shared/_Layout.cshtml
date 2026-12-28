@@ -1,10 +1,13 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.Extensions.Options.IOptions<Eighty80.Application.Options.EditionOptions> EditionOptions
 @{
     var nonce = CspNonceMiddleware.GetNonce(Context);
     var tokens = Antiforgery.GetAndStoreTokens(Context);
     var pageTitle = ViewData["Title"] as string;
     var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{CopyDeck.BrandName} — {CopyDeck.Tagline}" : $"{pageTitle} · {CopyDeck.BrandName}";
     var htmxConfig = $"{{\"includeIndicatorStyles\":false,\"inlineScriptNonce\":\"{nonce}\",\"allowScriptTags\":false,\"selfRequestsOnly\":true}}";
+    var isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+    var isSelfHosted = EditionOptions.Value.IsSelfHosted;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -19,20 +22,75 @@
     <script src="/js/app.js" defer></script>
     @await RenderSectionAsync("Head", required: false)
 </head>
-<body class="bg-bg text-text font-sans antialiased">
+<body class="bg-bg text-text font-sans antialiased dot-grid-bg">
     <a href="#main-content" class="skip-link">Skip to main content</a>
-    <header class="border-b border-border bg-surface">
-        <div class="mx-auto flex h-12 max-w-6xl items-center justify-between px-4">
+    <header class="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
+        <div class="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-4">
             <div class="flex items-center gap-6">
-                <a href="/" class="font-mono text-sm font-semibold tracking-tight text-text">@CopyDeck.BrandName</a>
+                <a href="/" class="flex items-center gap-2 font-mono text-sm font-semibold tracking-tight text-text">
+                    <span class="status-pulse" aria-hidden="true"></span>
+                    <span>@CopyDeck.BrandName</span>
+                </a>
                 <nav class="hidden items-center gap-4 text-xs text-text-2 sm:flex" aria-label="Primary">
-                    <a href="/docs" class="hover:text-text">Docs</a>
-                    <a href="/status" class="hover:text-text">Status</a>
-                    <a href="/early-access" class="hover:text-text">Early access</a>
+                    @if (isAdmin)
+                    {
+                        <a href="/admin/endpoints" class="hover:text-text">Endpoints</a>
+                        <a href="/admin/notify" target="_blank" rel="noopener" class="hover:text-text">Delivery Log</a>
+                        <a href="/docs" class="hover:text-text">Docs</a>
+                    }
+                    else
+                    {
+                        <a href="/docs" class="hover:text-text">Docs</a>
+                        <a href="/status" class="flex items-center gap-1.5 hover:text-text"><span class="status-pulse" aria-hidden="true"></span>Status</a>
+                        @if (isSelfHosted)
+                        {
+                            <a href="/login" class="font-medium text-accent hover:underline">Sign in</a>
+                        }
+                        else
+                        {
+                            <a href="/early-access" class="hover:text-text">Early access</a>
+                        }
+                    }
                 </nav>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+                @if (isAdmin)
+                {
+                    <span class="hidden rounded-full border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-text-2 md:inline">@User.Identity?.Name</span>
+                    <form method="post" action="/logout" class="hidden sm:block">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="rounded border border-border bg-surface px-2 py-1 text-xs text-text-2 hover:border-border-strong hover:text-text">Sign out</button>
+                    </form>
+                }
                 <button type="button" data-theme-toggle class="rounded border border-border bg-surface-2 px-2 py-1 text-xs font-mono text-text-2 hover:border-border-strong hover:text-text" aria-label="Toggle color theme">Theme</button>
+                <details class="relative sm:hidden">
+                    <summary class="cursor-pointer list-none rounded border border-border bg-surface-2 px-2 py-1 font-mono text-xs text-text-2 hover:text-text" aria-label="Open navigation menu">Menu</summary>
+                    <div class="absolute right-0 mt-2 w-48 space-y-1 rounded border border-border bg-surface p-2 text-xs shadow-md">
+                        @if (isAdmin)
+                        {
+                            <a href="/admin/endpoints" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Endpoints</a>
+                            <a href="/admin/notify" target="_blank" rel="noopener" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Delivery Log</a>
+                            <a href="/docs" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Docs</a>
+                            <form method="post" action="/logout" class="border-t border-border pt-1">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="block w-full rounded px-2 py-1.5 text-left text-text-2 hover:bg-surface-2 hover:text-text">Sign out</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a href="/docs" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Docs</a>
+                            <a href="/status" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Status</a>
+                            @if (isSelfHosted)
+                            {
+                                <a href="/login" class="block rounded px-2 py-1.5 font-medium text-accent hover:bg-surface-2">Sign in</a>
+                            }
+                            else
+                            {
+                                <a href="/early-access" class="block rounded px-2 py-1.5 text-text-2 hover:bg-surface-2 hover:text-text">Early access</a>
+                            }
+                        }
+                    </div>
+                </details>
             </div>
         </div>
     </header>

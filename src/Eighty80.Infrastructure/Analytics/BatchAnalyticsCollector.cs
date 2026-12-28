@@ -31,22 +31,22 @@ public sealed class BatchAnalyticsCollector(
             if (sample.IncrementTotalIn)
             {
                 delta.TotalIn++;
-            }
 
-            switch (sample.Route)
-            {
-                case EventRoute.Forwarded:
-                    delta.ForwardedCnt++;
-                    break;
-                case EventRoute.Review:
-                    delta.ReviewCnt++;
-                    break;
-                case EventRoute.Quarantined:
-                    delta.QuarantinedCnt++;
-                    break;
-                case EventRoute.Unscored:
-                    delta.UnscoredCnt++;
-                    break;
+                switch (sample.Route)
+                {
+                    case EventRoute.Forwarded:
+                        delta.ForwardedCnt++;
+                        break;
+                    case EventRoute.Review:
+                        delta.ReviewCnt++;
+                        break;
+                    case EventRoute.Quarantined:
+                        delta.QuarantinedCnt++;
+                        break;
+                    case EventRoute.Unscored:
+                        delta.UnscoredCnt++;
+                        break;
+                }
             }
 
             if (sample.DeliveryFailed)

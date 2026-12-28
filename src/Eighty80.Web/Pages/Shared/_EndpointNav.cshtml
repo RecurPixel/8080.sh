@@ -7,10 +7,10 @@
         </div>
         <span class="font-mono text-xs text-text-3">@Model.EndpointId</span>
     </div>
-    <nav class="mt-3 flex gap-4 text-sm" aria-label="Endpoint sections">
-        <a href="/e/@Model.EndpointId" class="border-b-2 pb-1 @(Model.ActiveTab == "dashboard" ? "border-accent font-medium text-text" : "border-transparent text-text-2 hover:text-text")">Dashboard</a>
-        <a href="/e/@Model.EndpointId/events" class="border-b-2 pb-1 @(Model.ActiveTab == "events" ? "border-accent font-medium text-text" : "border-transparent text-text-2 hover:text-text")">Events</a>
-        <a href="/e/@Model.EndpointId/analytics" class="border-b-2 pb-1 @(Model.ActiveTab == "analytics" ? "border-accent font-medium text-text" : "border-transparent text-text-2 hover:text-text")">Analytics</a>
-        <a href="/e/@Model.EndpointId/settings" class="border-b-2 pb-1 @(Model.ActiveTab == "settings" ? "border-accent font-medium text-text" : "border-transparent text-text-2 hover:text-text")">Settings</a>
+    <nav class="ws-tabs mt-3 text-sm" aria-label="Endpoint sections">
+        <a href="/e/@Model.EndpointId" class="ws-tab @(Model.ActiveTab == "dashboard" ? "ws-tab-active" : "")">Dashboard</a>
+        <a href="/e/@Model.EndpointId/events" class="ws-tab @(Model.ActiveTab == "events" ? "ws-tab-active" : "")">Events</a>
+        <a href="/e/@Model.EndpointId/analytics" class="ws-tab @(Model.ActiveTab == "analytics" ? "ws-tab-active" : "")">Analytics</a>
+        <a href="/e/@Model.EndpointId/settings" class="ws-tab @(Model.ActiveTab == "settings" ? "ws-tab-active" : "")">Settings</a>
     </nav>
 </div>

@@ -10,6 +10,7 @@ else
     foreach (var ev in Model.Events)
     {
         <tr class="cursor-pointer text-xs"
+            tabindex="0"
             data-drawer-trigger="true"
             hx-get="/e/@Model.EndpointId/events/@ev.Id"
             hx-target="#event-drawer-body"
@@ -18,7 +19,7 @@ else
             <td class="font-mono text-text">@ev.SourceLabel</td>
             <td>@await Html.PartialAsync("_RouteBadge", ev.Route)</td>
             <td>@await Html.PartialAsync("_ScoreMeter", (ev.Score, Model.ReviewFloor, Model.Threshold))</td>
-            <td class="font-mono text-text-3">@(ev.Feedback ?? "—")</td>
+            <td id="ev-fb-@ev.Id" class="font-mono text-text-3">@(ev.Feedback ?? "—")</td>
         </tr>
     }
 }

@@ -33,6 +33,8 @@ public sealed class EndpointIndexModel(
     public bool IsWizardMode => Destinations.Count == 0 && RecentEvents.Count == 0;
     public string? StatusMessage { get; private set; }
     public string? ErrorMessage { get; private set; }
+    public string? InitialIngestUrl { get; private set; }
+    public string? InitialFeedUrl { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
@@ -42,6 +44,14 @@ public sealed class EndpointIndexModel(
             UnauthorizedView = true;
             Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Page();
+        }
+
+        var (ingestToken, feedToken) = sessionService.ConsumeOneTimeTokensCookie(HttpContext, id);
+        if (!string.IsNullOrWhiteSpace(ingestToken))
+        {
+            var baseUrl = $"{Request.Scheme}://{Request.Host}";
+            InitialIngestUrl = $"{baseUrl}/in/{ingestToken}";
+            InitialFeedUrl = !string.IsNullOrWhiteSpace(feedToken) ? $"{baseUrl}/feed/{feedToken}.json" : null;
         }
 
         await LoadAsync(id, ct);

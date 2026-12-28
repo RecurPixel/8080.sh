@@ -33,7 +33,7 @@ public sealed class EventDetailModel(
             return NotFound();
         }
 
-        return Partial("_EventDrawer", (EndpointId, Event, CleanedPayload, RuleText, ReviewFloor, Threshold, (IReadOnlyList<OutboxJob>)Deliveries));
+        return Partial("_EventDrawer", (EndpointId, Event, CleanedPayload, RuleText, ReviewFloor, Threshold, (IReadOnlyList<OutboxJob>)Deliveries, false));
     }
 
     public async Task<IActionResult> OnPostFeedbackAsync(
@@ -78,7 +78,7 @@ public sealed class EventDetailModel(
         }
 
         await LoadAsync(id, eventId, ct);
-        return Partial("_EventDrawer", (EndpointId, Event, CleanedPayload, RuleText, ReviewFloor, Threshold, (IReadOnlyList<OutboxJob>)Deliveries));
+        return Partial("_EventDrawer", (EndpointId, Event, CleanedPayload, RuleText, ReviewFloor, Threshold, (IReadOnlyList<OutboxJob>)Deliveries, true));
     }
 
     private async Task<bool> LoadAsync(Guid id, Guid eventId, CancellationToken ct)

@@ -32,6 +32,7 @@ public static class EndpointManagementEndpoints
     private static async Task<IResult> HandleCreateEndpointAsync(
         HttpContext httpContext,
         AppDbContext db,
+        EndpointSessionService sessionService,
         IOptions<EditionOptions> editionOptions,
         TimeProvider timeProvider,
         IAntiforgery antiforgery,
@@ -108,7 +109,7 @@ public static class EndpointManagementEndpoints
             Threshold = 0.80f,
             ReviewFloor = 0.45f,
             MaxAlertsPerMin = 10,
-            AiProvider = editionOptions.Value.IsCloud ? "default" : "rules",
+            AiProvider = "default",
             ActiveRuleVersion = 1,
             ExpiresAt = editionOptions.Value.IsCloud ? now.AddHours(24) : null,
             CreatedAt = now
@@ -118,7 +119,7 @@ public static class EndpointManagementEndpoints
         {
             "rules" or "deterministic" or "deterministic_path" => "deterministic_path",
             "ai" or "ai_bool" => "ai_bool",
-            _ => preset == SourcePreset.Generic || !editionOptions.Value.IsCloud ? "deterministic_path" : "ai_bool"
+            _ => "ai_bool"
         };
 
         var rule = new EndpointRule
@@ -136,6 +137,7 @@ public static class EndpointManagementEndpoints
 
         if (isForm)
         {
+            sessionService.IssueOneTimeTokensCookie(httpContext, endpointId, ingestToken, feedToken);
             return Results.Redirect($"/e/{endpointId:D}#{manageToken}", permanent: false);
         }
 

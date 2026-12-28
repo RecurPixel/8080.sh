@@ -23,11 +23,12 @@ public static class JsonFeedBuilder
         Endpoint endpoint,
         IReadOnlyList<(WebhookEvent Event, string? CleanedPayload)> entries,
         string? homePageUrl = null,
-        string? feedUrl = null)
+        string? feedUrl = null,
+        string? filterKey = null)
     {
         var latestId = entries.Count > 0 ? entries[0].Event.Id : Guid.Empty;
         var maxUpdated = entries.Count > 0 ? entries.Max(e => e.Event.UpdatedAt) : endpoint.CreatedAt;
-        var etag = ComputeWeakETag(endpoint.Id, latestId, maxUpdated, entries.Count);
+        var etag = ComputeWeakETag(endpoint.Id, latestId, maxUpdated, entries.Count, filterKey);
 
         var selected = entries.Take(MaxItems).ToList();
         while (true)
@@ -52,9 +53,14 @@ public static class JsonFeedBuilder
         }
     }
 
-    public static string ComputeWeakETag(Guid endpointId, Guid latestEventId, DateTimeOffset maxUpdatedAt, int count)
+    public static string ComputeWeakETag(
+        Guid endpointId,
+        Guid latestEventId,
+        DateTimeOffset maxUpdatedAt,
+        int count,
+        string? filterKey = null)
     {
-        var material = $"{endpointId:N}:{latestEventId:N}:{maxUpdatedAt.ToUnixTimeMilliseconds()}:{count}";
+        var material = $"{endpointId:N}:{latestEventId:N}:{maxUpdatedAt.ToUnixTimeMilliseconds()}:{count}:{filterKey ?? "default"}";
         Span<byte> hash = stackalloc byte[32];
         SHA256.HashData(Encoding.UTF8.GetBytes(material), hash);
         return $"W/\"{Convert.ToHexStringLower(hash[..8])}\"";

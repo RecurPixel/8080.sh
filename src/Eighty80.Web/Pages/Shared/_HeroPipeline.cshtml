@@ -3,7 +3,7 @@
         <span class="font-mono font-medium text-text">Live pipeline</span>
         <span class="font-mono text-text-3">4 events · 2 forwarded · 2 quarantined</span>
     </div>
-    <svg viewBox="0 0 560 280" class="h-auto w-full" role="img" aria-label="Four webhook events flowing through HMAC verification, PII scrubbing, plain-English scoring, and splitting into Forwarded alerts versus 48-hour Quarantine Log">
+    <svg viewBox="0 0 580 280" class="h-auto w-full" role="img" aria-label="Four webhook events flowing through HMAC verification, PII scrubbing, plain-English scoring, and splitting into Forwarded alerts versus 48-hour Quarantine Log">
         <!-- Stage rails / connectors -->
         <path d="M 134 52 H 168 M 134 112 H 168 M 134 172 H 168 M 134 232 H 168" class="pipe-wire" />
         <path d="M 274 52 H 302 M 274 112 H 302 M 274 172 H 302 M 274 232 H 302" class="pipe-wire" />
@@ -83,12 +83,12 @@
         <circle cx="151" cy="232" r="2.5" class="svg-bar-quarantined pipe-dot pipe-delay-3" />
 
         <!-- Destination cards -->
-        <rect x="428" y="52" width="126" height="72" rx="4" class="pipe-dest-fwd" />
+        <rect x="428" y="52" width="144" height="72" rx="4" class="pipe-dest-fwd" />
         <text x="440" y="75" class="pipe-score-fwd">Forwarded</text>
         <text x="440" y="93" class="pipe-text">Slack / PagerDuty</text>
         <text x="440" y="109" class="svg-label">9 Notify channels</text>
 
-        <rect x="428" y="162" width="126" height="72" rx="4" class="pipe-dest-quar" />
+        <rect x="428" y="162" width="144" height="72" rx="4" class="pipe-dest-quar" />
         <text x="440" y="185" class="pipe-score-quar">Quarantined</text>
         <text x="440" y="203" class="pipe-text">48h Quarantine Log</text>
         <text x="440" y="219" class="svg-label">DROP TABLE TTL</text>

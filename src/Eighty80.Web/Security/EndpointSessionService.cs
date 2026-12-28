@@ -70,6 +70,50 @@ public sealed class EndpointSessionService(
         });
     }
 
+    private static string GetOneTimeTokensCookieName(Guid endpointId) => $"ep_once_{endpointId:D}";
+
+    public void IssueOneTimeTokensCookie(HttpContext context, Guid endpointId, string ingestToken, string feedToken)
+    {
+        var payload = $"{ingestToken}\n{feedToken}";
+        var protectedValue = _protector.Protect(payload);
+        context.Response.Cookies.Append(GetOneTimeTokensCookieName(endpointId), protectedValue, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Strict,
+            Secure = context.Request.IsHttps,
+            Path = $"/e/{endpointId:D}",
+            IsEssential = true,
+            MaxAge = TimeSpan.FromMinutes(5)
+        });
+    }
+
+    public (string? IngestToken, string? FeedToken) ConsumeOneTimeTokensCookie(HttpContext context, Guid endpointId)
+    {
+        var name = GetOneTimeTokensCookieName(endpointId);
+        if (!context.Request.Cookies.TryGetValue(name, out var raw) || string.IsNullOrEmpty(raw))
+        {
+            return (null, null);
+        }
+
+        context.Response.Cookies.Delete(name, new CookieOptions
+        {
+            Path = $"/e/{endpointId:D}",
+            HttpOnly = true,
+            SameSite = SameSiteMode.Strict,
+            Secure = context.Request.IsHttps
+        });
+
+        try
+        {
+            var parts = _protector.Unprotect(raw).Split('\n', 2);
+            return parts.Length == 2 ? (parts[0], parts[1]) : (null, null);
+        }
+        catch (CryptographicException)
+        {
+            return (null, null);
+        }
+    }
+
     public async Task<bool> IsCookieAuthorizedAsync(
         HttpContext context,
         Guid endpointId,

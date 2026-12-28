@@ -62,7 +62,7 @@
   --text: #16181A;
   --text-2: #4D5257;
   --text-3: #666C72;
-  --accent: #0A6EA8;
+  --accent: #0F766E;
   --forwarded: #1F7A4D;
   --review: #A15C00;
   --quarantined: #5F666D;
@@ -79,7 +79,7 @@
   --text: #ECEDEE;
   --text-2: #A9AFB5;
   --text-3: #7F868D;
-  --accent: #4DAEE0;
+  --accent: #2DD4BF;
   --forwarded: #5CC38B;
   --review: #E5A03A;
   --quarantined: #98A0A7;
@@ -288,6 +288,63 @@
   width: 100%;
 }
 
+/* Teal design refresh: dot-grid canvas, status pulse, primary button, ws-tabs, table wrap */
+.dot-grid-bg {
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  color: #FFFFFF;
+}
+
+.dark .btn-primary {
+  color: #0F1113;
+}
+
+.btn-primary:hover {
+  opacity: 0.92;
+}
+
+.status-pulse {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background-color: var(--forwarded);
+  animation: pipe-blink 2s ease-in-out infinite;
+}
+
+.data-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ws-tabs {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+}
+
+.ws-tab {
+  border-bottom: 2px solid transparent;
+  padding-bottom: 0.5rem;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ws-tab:hover {
+  color: var(--text);
+}
+
+.ws-tab-active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 500;
+}
+
 /* Animated Hero Pipeline (pure CSS, respects prefers-reduced-motion) */
 .pipe-box { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
 .pipe-box-fwd { fill: color-mix(in srgb, var(--forwarded) 10%, var(--surface)); stroke: color-mix(in srgb, var(--forwarded) 45%, transparent); stroke-width: 1; }
@@ -330,7 +387,8 @@
   .pipe-flow-fwd,
   .pipe-flow-quar,
   .pipe-dot,
-  .pipe-pulse {
+  .pipe-pulse,
+  .status-pulse {
     animation: none;
   }
 

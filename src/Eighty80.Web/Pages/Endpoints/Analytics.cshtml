@@ -26,7 +26,7 @@
         <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.TotalIn</div>
     </div>
     <div class="rounded border border-border bg-surface p-3">
-        <div class="text-xs text-text-3">Feedback (FP / FN)</div>
+        <div class="text-xs text-text-3">Feedback (Confirmed / Missed)</div>
         <div class="mt-1 font-mono text-xl font-semibold tabular-nums text-text">@Model.Summary.FeedbackFp / @Model.Summary.FeedbackFn</div>
     </div>
 </div>
@@ -45,7 +45,7 @@
             <div>Failed deliveries: <span class="text-danger tabular-nums">@Model.Summary.FailedDeliveries</span></div>
             <div>Scored count: <span class="text-text tabular-nums">@Model.Summary.ScoredCnt</span></div>
             <div>Should have sent (FN): <span class="text-review tabular-nums">@Model.Summary.FeedbackFn</span></div>
-            <div>Correctly dropped (FP): <span class="text-forwarded tabular-nums">@Model.Summary.FeedbackFp</span></div>
+            <div>Confirmed drop (TN): <span class="text-forwarded tabular-nums">@Model.Summary.FeedbackFp</span></div>
         </dl>
     </section>
 </div>

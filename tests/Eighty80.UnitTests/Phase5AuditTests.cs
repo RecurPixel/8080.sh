@@ -156,4 +156,20 @@ public sealed class Phase5AuditTests
         var totalBytes = appCss.Length + appJs.Length + htmx.Length;
         Assert.True(totalBytes < 102_400, $"Frontend asset bundle exceeded 100 KB budget: {totalBytes} bytes.");
     }
+
+    [Fact]
+    public void JsonFeedBuilder_ComputeWeakETag_DiffersByFilterKey()
+    {
+        var epId = Guid.CreateVersion7();
+        var evId = Guid.CreateVersion7();
+        var ts = new DateTimeOffset(2026, 12, 28, 8, 0, 0, TimeSpan.Zero);
+
+        var defaultTag = JsonFeedBuilder.ComputeWeakETag(epId, evId, ts, 2, "default|");
+        var quarTag = JsonFeedBuilder.ComputeWeakETag(epId, evId, ts, 2, "quarantined|");
+        var allTag = JsonFeedBuilder.ComputeWeakETag(epId, evId, ts, 2, "all|");
+
+        Assert.NotEqual(defaultTag, quarTag);
+        Assert.NotEqual(defaultTag, allTag);
+        Assert.NotEqual(quarTag, allTag);
+    }
 }

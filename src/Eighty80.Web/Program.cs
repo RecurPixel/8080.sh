@@ -248,6 +248,22 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+// Redirect unauthenticated browser GET /admin/notify to /login instead of blank 401
+app.Use(async (ctx, next) =>
+{
+    if (HttpMethods.IsGet(ctx.Request.Method) &&
+        ctx.Request.Path.StartsWithSegments("/admin/notify") &&
+        !ctx.Request.Path.StartsWithSegments("/admin/notify/api") &&
+        !(ctx.User.Identity?.IsAuthenticated == true && ctx.User.IsInRole("Admin")))
+    {
+        var returnUrl = Uri.EscapeDataString(ctx.Request.Path + ctx.Request.QueryString);
+        ctx.Response.Redirect($"/login?ReturnUrl={returnUrl}");
+        return;
+    }
+
+    await next();
+});
+
 // Role-gated RecurPixel.Notify dashboard mounted at /admin/notify
 app.UseNotifyDashboard();
 

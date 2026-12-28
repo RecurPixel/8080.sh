@@ -23,7 +23,7 @@
                 <input type="hidden" name="preset" value="stripe" />
                 <input type="hidden" name="ruleText" value="@firstPreset.PlainEnglishRule" />
                 <input type="hidden" name="ruleMode" value="ai" />
-                <button type="submit" class="rounded border border-accent bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90">@CopyDeck.HeroPrimaryCta</button>
+                <button type="submit" class="btn-primary rounded px-4 py-2 text-sm font-medium">@CopyDeck.HeroPrimaryCta</button>
             </form>
             <a href="#playground" class="rounded border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2">@CopyDeck.HeroSecondaryCta</a>
         </div>
@@ -97,7 +97,7 @@
                 <div class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
             }
 
-            <button type="submit" id="pg-run-btn" class="rounded border border-accent bg-accent px-3.5 py-2 text-xs font-medium text-white hover:opacity-90">@CopyDeck.PlaygroundRunButton</button>
+            <button type="submit" id="pg-run-btn" class="btn-primary rounded px-3.5 py-2 text-xs font-medium">@CopyDeck.PlaygroundRunButton</button>
 
             <div class="rounded border border-border bg-surface-2 p-3 text-xs text-text-2">
                 <p class="font-medium text-text">How routing works</p>
@@ -222,7 +222,7 @@
                     </button>
                     <script type="application/json" id="tpl-ex-@ex.Id">@Html.Raw(ex.SamplePayloadJson)</script>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="data-table-wrap">
                     <table class="data-table w-full text-left text-xs">
                         <thead>
                             <tr><th>Event</th><th>Score</th><th>Route</th><th>Reason</th></tr>
@@ -309,7 +309,7 @@
                 <div class="mt-auto pt-4">
                     @if (tier.Name == "Early Access")
                     {
-                        <a href="/early-access" class="inline-block w-full rounded border border-accent bg-accent px-3 py-2 text-center text-xs font-medium text-white hover:opacity-90">Join Early Access</a>
+                        <a href="/early-access" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Join Early Access</a>
                     }
                     else if (tier.Name == "Self-Hosted")
                     {

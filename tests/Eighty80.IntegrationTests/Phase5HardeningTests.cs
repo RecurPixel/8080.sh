@@ -298,4 +298,113 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
             Assert.DoesNotContain("unsafe-inline", csp);
         }
     }
+
+    [Fact]
+    public async Task FilteredFeed_EventExport_And_FeedbackDoesNotDoubleCountRouteTotals()
+    {
+        using var client = fixture.Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = true,
+            AllowAutoRedirect = false
+        });
+
+        // Unauthenticated browser GET /admin/notify redirects to /login instead of blank 401
+        var notifyRedirect = await client.GetAsync("/admin/notify");
+        Assert.Equal(HttpStatusCode.Redirect, notifyRedirect.StatusCode);
+        Assert.Contains("/login?ReturnUrl=", notifyRedirect.Headers.Location?.ToString());
+
+        // Create endpoint & exchange session cookie
+        var createResp = await client.PostAsJsonAsync("/api/v1/endpoints", new
+        {
+            slug = $"p5d-{Guid.NewGuid():N}"[..14],
+            preset = "stripe",
+            ruleText = "Did a payment over $100 fail?"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var created = await createResp.Content.ReadFromJsonAsync<JsonElement>();
+        var epId = created.GetProperty("id").GetGuid();
+        var manageToken = created.GetProperty("manageToken").GetString()!;
+        var feedToken = created.GetProperty("feedToken").GetString()!;
+
+        var sessResp = await client.PostAsJsonAsync($"/e/{epId}/session", new { token = manageToken });
+        Assert.Equal(HttpStatusCode.OK, sessResp.StatusCode);
+
+        var t0 = new DateTimeOffset(2026, 12, 28, 5, 0, 0, TimeSpan.Zero);
+        Guid fwdId, revId, quarId;
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var fwd = new WebhookEvent { EndpointId = epId, SourceLabel = "invoice.payment_failed", RuleVersion = 1, Route = EventRoute.Forwarded, Score = 0.92f, ReceivedAt = t0 };
+            var rev = new WebhookEvent { EndpointId = epId, SourceLabel = "invoice.payment_failed", RuleVersion = 1, Route = EventRoute.Review, Score = 0.58f, ReceivedAt = t0.AddMinutes(5) };
+            var quar = new WebhookEvent { EndpointId = epId, SourceLabel = "charge.succeeded", RuleVersion = 1, Route = EventRoute.Quarantined, Score = 0.04f, ReceivedAt = t0.AddMinutes(10) };
+            fwdId = fwd.Id;
+            revId = rev.Id;
+            quarId = quar.Id;
+            db.Events.AddRange(fwd, rev, quar);
+            db.EventPayloads.AddRange(
+                new EventPayload { EventId = fwdId, ReceivedAt = fwd.ReceivedAt, CleanedPayload = """{"k":"fwd"}""" },
+                new EventPayload { EventId = revId, ReceivedAt = rev.ReceivedAt, CleanedPayload = """{"k":"rev"}""" },
+                new EventPayload { EventId = quarId, ReceivedAt = quar.ReceivedAt, CleanedPayload = """{"k":"quar"}""" });
+            await db.SaveChangesAsync();
+
+            var collector = scope.ServiceProvider.GetRequiredService<IAnalyticsCollector>();
+            collector.Record(new AnalyticsSample(epId, fwd.ReceivedAt, EventRoute.Forwarded, 0.92f, 200));
+            collector.Record(new AnalyticsSample(epId, rev.ReceivedAt, EventRoute.Review, 0.58f, 210));
+            collector.Record(new AnalyticsSample(epId, quar.ReceivedAt, EventRoute.Quarantined, 0.04f, 190));
+            await collector.FlushAsync();
+        }
+
+        // Filtered JSON Feed: default (fwd+rev), quarantined, review, all, since
+        var defResp = await client.GetAsync($"/feed/{feedToken}.json");
+        var quarResp = await client.GetAsync($"/feed/{feedToken}.json?route=quarantined");
+        var revResp = await client.GetAsync($"/feed/{feedToken}.json?route=review");
+        var allResp = await client.GetAsync($"/feed/{feedToken}.json?route=all");
+        var sinceResp = await client.GetAsync($"/feed/{feedToken}.json?route=all&since={Uri.EscapeDataString(t0.AddMinutes(9).ToString("O"))}");
+
+        Assert.Equal(2, (await defResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
+        Assert.Equal(1, (await quarResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
+        Assert.Equal(1, (await revResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
+        Assert.Equal(3, (await allResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
+        Assert.Equal(1, (await sinceResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").GetArrayLength());
+
+        Assert.NotEqual(defResp.Headers.ETag?.Tag, quarResp.Headers.ETag?.Tag);
+        Assert.NotEqual(defResp.Headers.ETag?.Tag, allResp.Headers.ETag?.Tag);
+
+        // JSON & CSV export with Content-Disposition: attachment
+        var expJson = await client.GetAsync($"/e/{epId}/events/export?format=json&route=quarantined");
+        Assert.Equal(HttpStatusCode.OK, expJson.StatusCode);
+        Assert.Contains("attachment", expJson.Content.Headers.ContentDisposition?.ToString());
+        Assert.Equal(1, (await expJson.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("count").GetInt32());
+
+        var expCsv = await client.GetAsync($"/e/{epId}/events/export?format=csv&route=all");
+        Assert.Equal(HttpStatusCode.OK, expCsv.StatusCode);
+        Assert.Contains("attachment", expCsv.Content.Headers.ContentDisposition?.ToString());
+        var csvText = await expCsv.Content.ReadAsStringAsync();
+        Assert.Contains("id,received_at,source_label,route,score", csvText);
+        Assert.Contains("charge.succeeded", csvText);
+
+        // Feedback POST returns hx-swap-oob cell and does NOT double-count QuarantinedCnt
+        var eventsHtml = await client.GetStringAsync($"/e/{epId}/events");
+        var csrfMatch = System.Text.RegularExpressions.Regex.Match(eventsHtml, """<meta name="csrf-token" content="([^"]+)"\s*/?>""");
+        var fbReq = new HttpRequestMessage(HttpMethod.Post, $"/e/{epId}/events/{quarId}/feedback")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["feedback"] = "correctly_dropped" })
+        };
+        fbReq.Headers.Add("RequestVerificationToken", csrfMatch.Groups[1].Value);
+        var fbResp = await client.SendAsync(fbReq);
+        Assert.Equal(HttpStatusCode.OK, fbResp.StatusCode);
+        var fbHtml = await fbResp.Content.ReadAsStringAsync();
+        Assert.Contains("hx-swap-oob=\"true\"", fbHtml);
+        Assert.Contains($"id=\"ev-fb-{quarId}\"", fbHtml);
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.AnalyticsHourly.AsNoTracking()
+                .SingleAsync(a => a.EndpointId == epId && a.BucketHour == t0);
+            Assert.Equal(3, row.TotalIn);
+            Assert.Equal(1, row.QuarantinedCnt); // NOT double-counted to 2!
+            Assert.Equal(1, row.FeedbackFp);
+        }
+    }
 }

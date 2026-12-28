@@ -153,6 +153,10 @@ public static class PlaygroundEndpoints
             ? preset.ToString().ToLowerInvariant()
             : scrubbed.ExtractedSourceLabel;
 
+        var rawLeafCount = CountLeafFields(rawPayload);
+        var scrubbedLeafCount = CountLeafFields(scrubbed.CleanedJson);
+        var filteredFieldCount = Math.Max(0, rawLeafCount - scrubbedLeafCount);
+
         return Results.Ok(new
         {
             score,
@@ -170,9 +174,30 @@ public static class PlaygroundEndpoints
             summaryFields,
             vagueWarning = VagueRuleDetector.Check(ruleText),
             cleanedPayload = scrubbed.CleanedJson,
-            redactionCount = scrubbed.RedactionCount
+            redactionCount = scrubbed.RedactionCount,
+            filteredFieldCount
         });
     }
+
+    private static int CountLeafFields(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
+            return CountLeaves(doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return 0;
+        }
+    }
+
+    private static int CountLeaves(JsonElement el) => el.ValueKind switch
+    {
+        JsonValueKind.Object => el.EnumerateObject().Sum(p => CountLeaves(p.Value)),
+        JsonValueKind.Array => el.EnumerateArray().Sum(CountLeaves),
+        _ => 1
+    };
 
     private static SourcePreset ParseSourcePreset(string? raw)
     {
