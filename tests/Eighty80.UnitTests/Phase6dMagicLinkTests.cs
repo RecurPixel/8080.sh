@@ -73,6 +73,21 @@ public sealed class Phase6dMagicLinkTests
     }
 
     [Fact]
+    public void MagicLinkToken_TryConsumeToken_AcceptsOnceAndRejectsReplay()
+    {
+        var dp = DataProtectionProvider.Create("8080-unit-test-single-use");
+        using var service = new CloudMagicLinkService(dp);
+
+        var token = service.CreateToken("once@example.com");
+        var first = service.TryConsumeToken(token);
+        Assert.NotNull(first);
+        Assert.Equal("once@example.com", first.Email);
+
+        // Immediate replay must be rejected
+        Assert.Null(service.TryConsumeToken(token));
+    }
+
+    [Fact]
     public async Task SmtpEmailSender_LogsLinkInDevAndTesting_SuppressesInProduction()
     {
         const string secretUrl = "https://8080.sh/auth/magic?token=secret_tok_123";

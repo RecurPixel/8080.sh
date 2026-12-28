@@ -77,16 +77,30 @@ public static class CloudAuthEndpoints
             }
         }
 
-        var tv = await turnstile.ValidateAsync(
-            turnstileToken,
-            httpContext.Connection.RemoteIpAddress?.ToString(),
-            ct,
-            expectedAction: "signin");
-        if (!tv.IsValid)
+        Guid? claimEndpointId = null;
+        var authorizedIds = await sessionService.GetAuthorizedEndpointIdsFromCookiesAsync(httpContext, db, ct);
+        if (authorizedIds.Count > 0)
         {
-            return isForm
-                ? Results.Redirect("/signin?error=challenge")
-                : Results.BadRequest(new { error = tv.Error ?? "Verification challenge failed." });
+            claimEndpointId = await db.Endpoints.AsNoTracking()
+                .Where(e => authorizedIds.Contains(e.Id) && e.AccountId == null)
+                .Select(e => (Guid?)e.Id)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        var skipTurnstileForInlineClaim = isForm && claimEndpointId.HasValue && string.IsNullOrWhiteSpace(turnstileToken);
+        if (!skipTurnstileForInlineClaim)
+        {
+            var tv = await turnstile.ValidateAsync(
+                turnstileToken,
+                httpContext.Connection.RemoteIpAddress?.ToString(),
+                ct,
+                expectedAction: "signin");
+            if (!tv.IsValid)
+            {
+                return isForm
+                    ? Results.Redirect("/signin?error=challenge")
+                    : Results.BadRequest(new { error = tv.Error ?? "Verification challenge failed." });
+            }
         }
 
         var normalized = email?.Trim().ToLowerInvariant();
@@ -115,16 +129,6 @@ public static class CloudAuthEndpoints
 
         if (gate == MagicLinkSendGate.Allowed)
         {
-            Guid? claimEndpointId = null;
-            var authorizedIds = await sessionService.GetAuthorizedEndpointIdsFromCookiesAsync(httpContext, db, ct);
-            if (authorizedIds.Count > 0)
-            {
-                claimEndpointId = await db.Endpoints.AsNoTracking()
-                    .Where(e => authorizedIds.Contains(e.Id) && e.AccountId == null)
-                    .Select(e => (Guid?)e.Id)
-                    .FirstOrDefaultAsync(ct);
-            }
-
             var token = magicLinkService.CreateToken(normalized, claimEndpointId);
             var magicUrl = CloudMagicLinkService.BuildMagicLinkUrl(
                 httpContext.Request,
@@ -154,7 +158,7 @@ public static class CloudAuthEndpoints
             return Results.NotFound();
         }
 
-        var payload = magicLinkService.ValidateToken(token);
+        var payload = magicLinkService.TryConsumeToken(token);
         if (payload is null)
         {
             return Results.Redirect("/signin?error=invalid");

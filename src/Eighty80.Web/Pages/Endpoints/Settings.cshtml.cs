@@ -6,6 +6,7 @@ using Eighty80.Domain.Enums;
 using Eighty80.Infrastructure.Outbox;
 using Eighty80.Infrastructure.Persistence;
 using Eighty80.Web.Security;
+using Eighty80.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public sealed class EndpointSettingsModel(
     IGdprDeleteService gdprDeleteService,
     IOptions<EditionOptions> editionOptions) : PageModel
 {
+    public bool NotFoundView { get; private set; }
     public bool UnauthorizedView { get; private set; }
     public Guid EndpointId { get; private set; }
     public Endpoint Endpoint { get; private set; } = null!;
@@ -35,6 +37,13 @@ public sealed class EndpointSettingsModel(
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
         EndpointId = id;
+        if (!await db.Endpoints.AsNoTracking().AnyAsync(e => e.Id == id, ct))
+        {
+            NotFoundView = true;
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return Page();
+        }
+
         if (!await sessionService.IsCookieAuthorizedAsync(HttpContext, id, db, ct))
         {
             UnauthorizedView = true;
@@ -278,6 +287,16 @@ public sealed class EndpointSettingsModel(
         await gdprDeleteService.DeleteEndpointAsync(id, ct);
 
         sessionService.ClearSessionCookie(HttpContext, id);
+        if (CloudMagicLinkService.TryGetAccountId(User, out _))
+        {
+            return Redirect("/my/endpoints");
+        }
+
+        if (User.IsInRole("Admin"))
+        {
+            return Redirect("/admin/endpoints");
+        }
+
         return Redirect("/");
     }
 

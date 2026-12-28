@@ -208,4 +208,36 @@ public sealed class Phase6MultiTenancyTests(PostgresFixture fixture)
         Assert.Equal(10, allowedA);
         Assert.True(burst.TryAllowImmediate(epBId, maxAlertsPerMin: 10, "invoice.payment_failed"));
     }
+
+    [Fact]
+    public async Task AnalyticsFlush_IgnoresDeletedEndpointDeltas_WithoutPoisoningOtherEndpoints()
+    {
+        using var client = fixture.Factory.CreateClient();
+
+        var epLive = await client.PostAsJsonAsync("/api/v1/endpoints", new { slug = "live-ep", preset = "stripe", ruleText = "Failed?" });
+        var epLiveId = (await epLive.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var deletedId = Guid.CreateVersion7();
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var collector = scope.ServiceProvider.GetRequiredService<IAnalyticsCollector>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var now = DateTimeOffset.UtcNow;
+        collector.Record(new AnalyticsSample(deletedId, now, EventRoute.Forwarded, 0.91f, 20));
+        collector.Record(new AnalyticsSample(epLiveId, now, EventRoute.Forwarded, 0.95f, 15));
+
+        // Must NOT throw 23503 FK error for deletedId and must still persist epLiveId's bucket
+        await collector.FlushAsync();
+
+        var hourBucket = new DateTimeOffset(now.UtcDateTime.Year, now.UtcDateTime.Month, now.UtcDateTime.Day, now.UtcDateTime.Hour, 0, 0, TimeSpan.Zero);
+        var liveRow = await db.AnalyticsHourly.AsNoTracking()
+            .SingleOrDefaultAsync(a => a.EndpointId == epLiveId && a.BucketHour == hourBucket);
+        Assert.NotNull(liveRow);
+        Assert.Equal(1, liveRow.TotalIn);
+        Assert.Equal(1, liveRow.ForwardedCnt);
+
+        var deletedRow = await db.AnalyticsHourly.AsNoTracking()
+            .SingleOrDefaultAsync(a => a.EndpointId == deletedId);
+        Assert.Null(deletedRow);
+    }
 }

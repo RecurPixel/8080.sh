@@ -198,6 +198,23 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
             Assert.Null(epA.ExpiresAt);
         }
 
+        // 7b. Replaying the consumed magic link redirects to /signin?error=invalid
+        var replayResp = await browser.GetAsync(magicPathAndQuery);
+        Assert.Equal(HttpStatusCode.Redirect, replayResp.StatusCode);
+        Assert.Equal("/signin?error=invalid", replayResp.Headers.Location?.ToString());
+
+        // 7c. Cloud rejects plain http:// webhook destination on /e/{id}
+        var destCsrf = ExtractCsrfToken(savedDashHtml);
+        var httpDestResp = await browser.PostAsync($"/e/{epAId:D}?handler=AddDestination", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = destCsrf,
+            ["channel"] = "Webhook",
+            ["target"] = "http://example.com/hook"
+        }));
+        Assert.Equal(HttpStatusCode.OK, httpDestResp.StatusCode);
+        var httpDestHtml = await httpDestResp.Content.ReadAsStringAsync();
+        Assert.Contains("HTTPS URL is required in Cloud mode.", httpDestHtml);
+
         // 8. /my/endpoints renders account email, plan badge, quota bar, owned endpoint, and auth-aware Cloud nav
         var myResp = await browser.GetAsync("/my/endpoints");
         Assert.Equal(HttpStatusCode.OK, myResp.StatusCode);
@@ -222,6 +239,22 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, (await userOnly.GetAsync($"/e/{epAId}/events")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await userOnly.GetAsync($"/e/{epBId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await userOnly.GetAsync($"/e/{epBId}/events")).StatusCode);
+
+        // 9b. Deleting Endpoint A while signed in as CloudUser redirects to /my/endpoints,
+        //     and revisiting deleted GET /e/{epAId} returns themed 404 with Back to home CTA
+        var epASettingsHtml = await browser.GetStringAsync($"/e/{epAId}/settings");
+        var delCsrf = ExtractCsrfToken(epASettingsHtml);
+        var delResp = await browser.PostAsync($"/e/{epAId}/settings?handler=DeleteEndpoint", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = delCsrf
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, delResp.StatusCode);
+        Assert.Equal("/my/endpoints", delResp.Headers.Location?.ToString());
+
+        var deletedGet = await browser.GetAsync($"/e/{epAId}");
+        Assert.Equal(HttpStatusCode.NotFound, deletedGet.StatusCode);
+        var deletedHtml = await deletedGet.Content.ReadAsStringAsync();
+        Assert.Contains("Back to home", deletedHtml);
 
         // 10. POST /early-access in Cloud also sends a magic link
         var eaHtml = await browser.GetStringAsync("/early-access");
@@ -309,6 +342,7 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
             });
 
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/signin")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/early-access")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/signin", new FormUrlEncodedContent(new Dictionary<string, string>()))).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/auth/magic?token=x")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/my/endpoints")).StatusCode);

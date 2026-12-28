@@ -33,12 +33,23 @@ public sealed class EarlyAccessModel(
         !string.IsNullOrWhiteSpace(turnstileOptions.SecretKey);
     public string? TurnstileSiteKey => turnstileOptions.SiteKey;
 
-    public void OnGet()
+    public IActionResult OnGet()
     {
+        if (!editionOptions.Value.IsCloud)
+        {
+            return NotFound();
+        }
+
+        return Page();
     }
 
     public async Task<IActionResult> OnPostAsync([FromForm] string? email, CancellationToken ct)
     {
+        if (!editionOptions.Value.IsCloud)
+        {
+            return NotFound();
+        }
+
         if (editionOptions.Value.IsCloud)
         {
             var token = Request.Form["cf-turnstile-response"].FirstOrDefault();

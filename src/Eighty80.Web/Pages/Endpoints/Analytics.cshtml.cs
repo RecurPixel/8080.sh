@@ -12,6 +12,7 @@ public sealed class EndpointAnalyticsModel(
     AppDbContext db,
     EndpointSessionService sessionService) : PageModel
 {
+    public bool NotFoundView { get; private set; }
     public bool UnauthorizedView { get; private set; }
     public Guid EndpointId { get; private set; }
     public Endpoint Endpoint { get; private set; } = null!;
@@ -22,6 +23,13 @@ public sealed class EndpointAnalyticsModel(
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
         EndpointId = id;
+        if (!await db.Endpoints.AsNoTracking().AnyAsync(e => e.Id == id, ct))
+        {
+            NotFoundView = true;
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return Page();
+        }
+
         if (!await sessionService.IsCookieAuthorizedAsync(HttpContext, id, db, ct))
         {
             UnauthorizedView = true;

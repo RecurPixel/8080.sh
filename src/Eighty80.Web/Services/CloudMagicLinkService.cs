@@ -97,6 +97,7 @@ public sealed class CloudMagicLinkService : IDisposable
     private readonly CloudAbuseOptions _abuseOptions;
     private readonly TimeProvider _timeProvider;
     private readonly MemoryCache _cooldownCache = new(new MemoryCacheOptions { SizeLimit = 10_000 });
+    private readonly MemoryCache _consumedTokenCache = new(new MemoryCacheOptions { SizeLimit = 50_000 });
     private readonly Lock _sync = new();
     private DateOnly _currentDayUtc;
     private int _dailySent;
@@ -190,7 +191,40 @@ public sealed class CloudMagicLinkService : IDisposable
         return true;
     }
 
-    public void Dispose() => _cooldownCache.Dispose();
+    public void Dispose()
+    {
+        _cooldownCache.Dispose();
+        _consumedTokenCache.Dispose();
+    }
+
+    public MagicLinkPayload? TryConsumeToken(string? token)
+    {
+        var payload = ValidateToken(token);
+        if (payload is null)
+        {
+            return null;
+        }
+
+        var hashBytes = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token!.Trim()));
+        var hashKey = Convert.ToHexStringLower(hashBytes);
+        var now = _timeProvider.GetUtcNow();
+
+        lock (_sync)
+        {
+            if (_consumedTokenCache.TryGetValue(hashKey, out _))
+            {
+                return null;
+            }
+
+            _consumedTokenCache.Set(hashKey, true, new MemoryCacheEntryOptions
+            {
+                Size = 1,
+                AbsoluteExpiration = now.Add(DefaultLifetime)
+            });
+        }
+
+        return payload;
+    }
 
     public string CreateToken(string email, Guid? claimEndpointId = null, TimeSpan? lifetime = null)
     {

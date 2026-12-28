@@ -129,11 +129,11 @@ public sealed class BatchAnalyticsCollector(
                             quarantined_cnt, unscored_cnt, failed_deliveries, feedback_fp,
                             feedback_fn, score_buckets, decision_ms_sum, scored_cnt
                         )
-                        VALUES (
+                        SELECT
                             @ep, @hour, @total, @fwd, @rev,
                             @quar, @unsc, @fail, @fp,
                             @fn, @buckets, @msSum, @scored
-                        )
+                        WHERE EXISTS (SELECT 1 FROM endpoints WHERE id = @ep)
                         ON CONFLICT (endpoint_id, bucket_hour) DO UPDATE SET
                             total_in = analytics_hourly.total_in + EXCLUDED.total_in,
                             forwarded_cnt = analytics_hourly.forwarded_cnt + EXCLUDED.forwarded_cnt,

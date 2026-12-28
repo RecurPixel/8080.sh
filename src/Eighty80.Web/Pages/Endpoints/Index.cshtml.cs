@@ -24,6 +24,7 @@ public sealed class EndpointIndexModel(
     IOptions<EditionOptions> editionOptions,
     IOptions<CloudAbuseOptions> abuseOptions) : PageModel
 {
+    public bool NotFoundView { get; private set; }
     public bool UnauthorizedView { get; private set; }
     public Guid EndpointId { get; private set; }
     public Endpoint Endpoint { get; private set; } = null!;
@@ -44,6 +45,13 @@ public sealed class EndpointIndexModel(
     public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
     {
         EndpointId = id;
+        if (!await db.Endpoints.AsNoTracking().AnyAsync(e => e.Id == id, ct))
+        {
+            NotFoundView = true;
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return Page();
+        }
+
         if (!await sessionService.IsCookieAuthorizedAsync(HttpContext, id, db, ct))
         {
             UnauthorizedView = true;
@@ -119,11 +127,6 @@ public sealed class EndpointIndexModel(
         await db.SaveChangesAsync(ct);
         StatusMessage = $"Saved Rule v{nextVersion}.";
         await LoadAsync(id, ct);
-        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
-        {
-            StatusMessage = "Saved permanently under your account.";
-        }
-
         return Page();
     }
 
@@ -154,12 +157,33 @@ public sealed class EndpointIndexModel(
             return Page();
         }
 
-        if (parsedChannel is DestinationChannel.Webhook or DestinationChannel.Slack or DestinationChannel.Discord or DestinationChannel.Teams or DestinationChannel.GoogleChat &&
-            (!Uri.TryCreate(target.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http")))
+        if (parsedChannel is DestinationChannel.Webhook or DestinationChannel.Slack or DestinationChannel.Discord or DestinationChannel.Teams or DestinationChannel.GoogleChat or DestinationChannel.Ntfy)
         {
-            ErrorMessage = "Please enter a valid http(s) webhook URL.";
-            await LoadAsync(id, ct);
-            return Page();
+            if (!Uri.TryCreate(target.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
+            {
+                ErrorMessage = "Please enter a valid http(s) webhook URL.";
+                await LoadAsync(id, ct);
+                return Page();
+            }
+
+            if (uri.Scheme != "https" && !editionOptions.Value.EffectiveAllowHttpDestinations)
+            {
+                ErrorMessage = editionOptions.Value.IsCloud
+                    ? "HTTPS URL is required in Cloud mode."
+                    : "HTTPS URL is required (or set EIGHTY80_ALLOW_HTTP_DESTINATIONS=true in SelfHosted).";
+                await LoadAsync(id, ct);
+                return Page();
+            }
+
+            if (editionOptions.Value.IsCloud &&
+                (uri.IsLoopback ||
+                 string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(uri.Host, "169.254.169.254", StringComparison.OrdinalIgnoreCase)))
+            {
+                ErrorMessage = "Private or loopback destination URLs are not allowed in Cloud mode.";
+                await LoadAsync(id, ct);
+                return Page();
+            }
         }
 
         var dest = new Destination
@@ -179,11 +203,6 @@ public sealed class EndpointIndexModel(
 
         StatusMessage = $"Added {parsedChannel} destination.";
         await LoadAsync(id, ct);
-        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
-        {
-            StatusMessage = "Saved permanently under your account.";
-        }
-
         return Page();
     }
 
@@ -213,11 +232,6 @@ public sealed class EndpointIndexModel(
         }
 
         await LoadAsync(id, ct);
-        if (string.Equals(Request.Query["saved"], "1", StringComparison.Ordinal))
-        {
-            StatusMessage = "Saved permanently under your account.";
-        }
-
         return Page();
     }
 

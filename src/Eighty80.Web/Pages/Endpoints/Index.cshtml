@@ -1,5 +1,12 @@
 @page "/e/{id:guid}"
 @model Eighty80.Web.Pages.Endpoints.EndpointIndexModel
+@if (Model.NotFoundView)
+{
+    ViewData["Title"] = "Error 404";
+    ViewData["NoIndex"] = true;
+    @await Html.PartialAsync("_EndpointNotFound")
+    return;
+}
 @if (Model.UnauthorizedView)
 {
     Layout = null;
