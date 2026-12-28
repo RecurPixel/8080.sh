@@ -189,8 +189,9 @@
   background-color: rgba(0, 0, 0, 0.65);
 }
 
-.json-viewer pre {
+.json-viewer .json-pre {
   counter-reset: line;
+  font-family: var(--font-mono);
 }
 
 .json-viewer .json-line {

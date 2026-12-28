@@ -22,7 +22,7 @@
     <script src="/js/app.js" defer></script>
     @await RenderSectionAsync("Head", required: false)
 </head>
-<body class="bg-bg text-text font-sans antialiased dot-grid-bg">
+<body class="min-h-screen flex flex-col bg-bg text-text font-sans antialiased dot-grid-bg">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <header class="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur">
         <div class="mx-auto flex h-12 max-w-6xl items-center justify-between gap-3 px-4">
@@ -94,7 +94,7 @@
             </div>
         </div>
     </header>
-    <main id="main-content" class="mx-auto max-w-6xl px-4 py-6">
+    <main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
         @RenderBody()
     </main>
     <footer class="mt-12 border-t border-border bg-surface py-6">

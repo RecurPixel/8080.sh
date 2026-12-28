@@ -5,7 +5,7 @@
 }
 
 <div class="grid gap-6 md:grid-cols-4">
-    <nav aria-label="Documentation sections" class="space-y-1 text-xs">
+    <nav aria-label="Documentation sections" class="min-w-0 space-y-1 text-xs">
         <div class="mb-2 font-mono uppercase tracking-wider text-text-3">Documentation</div>
         @foreach (var item in Eighty80.Web.Pages.DocsModel.Sources)
         {
@@ -18,7 +18,7 @@
         }
     </nav>
 
-    <article class="space-y-5 rounded border border-border bg-surface p-6 md:col-span-3">
+    <article class="min-w-0 space-y-5 rounded border border-border bg-surface p-6 md:col-span-3">
         <header class="border-b border-border pb-4">
             <p class="font-mono text-xs uppercase tracking-wider text-text-3">@Model.Current.Label</p>
             <h1 class="mt-1 text-xl font-semibold text-text">@Model.Current.Title</h1>
@@ -28,11 +28,11 @@
         <section class="space-y-3 text-xs">
             <div>
                 <h2 class="font-medium text-text-2">Signature / Protocol Header</h2>
-                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.HeaderSpec</div>
+                <div class="mt-1 break-words rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.HeaderSpec</div>
             </div>
             <div>
                 <h2 class="font-medium text-text-2">Signing String &amp; Configuration</h2>
-                <div class="mt-1 rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.SigningSpec</div>
+                <div class="mt-1 break-words rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text">@Model.Current.SigningSpec</div>
             </div>
         </section>
 
@@ -41,7 +41,7 @@
             <div class="mt-2 flex flex-wrap gap-1.5">
                 @foreach (var path in Model.Current.AllowlistPaths)
                 {
-                    <code class="rounded border border-border bg-surface-2 px-2 py-1 font-mono text-text">@path</code>
+                    <code class="max-w-full break-all rounded border border-border bg-surface-2 px-2 py-1 font-mono text-text">@path</code>
                 }
             </div>
         </section>

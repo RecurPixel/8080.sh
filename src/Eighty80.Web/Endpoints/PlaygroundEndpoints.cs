@@ -153,9 +153,9 @@ public static class PlaygroundEndpoints
             ? preset.ToString().ToLowerInvariant()
             : scrubbed.ExtractedSourceLabel;
 
-        var rawLeafCount = CountLeafFields(rawPayload);
-        var scrubbedLeafCount = CountLeafFields(scrubbed.CleanedJson);
-        var filteredFieldCount = Math.Max(0, rawLeafCount - scrubbedLeafCount);
+        var rawPaths = CollectLeafPaths(rawPayload);
+        var scrubbedPaths = CollectLeafPaths(scrubbed.CleanedJson);
+        var filteredFieldCount = rawPaths.Count(p => !scrubbedPaths.Contains(p));
 
         return Results.Ok(new
         {
@@ -179,25 +179,45 @@ public static class PlaygroundEndpoints
         });
     }
 
-    private static int CountLeafFields(string json)
+    private static HashSet<string> CollectLeafPaths(string json)
     {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 16 });
-            return CountLeaves(doc.RootElement);
+            CollectPaths(doc.RootElement, string.Empty, paths);
         }
         catch (JsonException)
         {
-            return 0;
+            // Ignore malformed JSON here (already handled by scrubber)
         }
+
+        return paths;
     }
 
-    private static int CountLeaves(JsonElement el) => el.ValueKind switch
+    private static void CollectPaths(JsonElement el, string prefix, HashSet<string> paths)
     {
-        JsonValueKind.Object => el.EnumerateObject().Sum(p => CountLeaves(p.Value)),
-        JsonValueKind.Array => el.EnumerateArray().Sum(CountLeaves),
-        _ => 1
-    };
+        if (el.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in el.EnumerateObject())
+            {
+                var key = string.IsNullOrEmpty(prefix) ? prop.Name : $"{prefix}.{prop.Name}";
+                CollectPaths(prop.Value, key, paths);
+            }
+        }
+        else if (el.ValueKind == JsonValueKind.Array)
+        {
+            var idx = 0;
+            foreach (var item in el.EnumerateArray())
+            {
+                CollectPaths(item, $"{prefix}[{idx++}]", paths);
+            }
+        }
+        else if (!string.IsNullOrEmpty(prefix))
+        {
+            paths.Add(prefix);
+        }
+    }
 
     private static SourcePreset ParseSourcePreset(string? raw)
     {

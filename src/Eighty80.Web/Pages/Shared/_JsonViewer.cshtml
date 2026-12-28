@@ -4,11 +4,11 @@
     {
         <div class="mb-2 border-b border-border pb-1 text-review">Truncated: oversized string value trimmed before scrubbing.</div>
     }
-    <pre>@{
+    <div class="json-pre">@{
         var lines = (Model.Json ?? "{}").Split('\n');
         foreach (var line in lines)
         {
             <span class="json-line">@line</span>
         }
-    }</pre>
+    }</div>
 </div>

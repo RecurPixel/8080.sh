@@ -88,5 +88,5 @@
 </div>
 @if (Model.IncludeOobFeedbackCell)
 {
-    <td id="ev-fb-@Model.Event.Id" hx-swap-oob="true" class="font-mono text-text-3">@(Model.Event.Feedback ?? "—")</td>
+    <span id="ev-fb-@Model.Event.Id" hx-swap-oob="true">@(Model.Event.Feedback ?? "—")</span>
 }

@@ -131,12 +131,12 @@ public static class FeedEndpoints
         string? format,
         string? routeFilter,
         string? route,
-        float? minScore,
-        float? maxScore,
+        string? minScore,
+        string? maxScore,
         string? feedbackFilter,
         string? feedback,
-        DateOnly? fromDate,
-        DateOnly? toDate,
+        string? fromDate,
+        string? toDate,
         HttpContext httpContext,
         AppDbContext db,
         EndpointSessionService sessionService,
@@ -162,8 +162,17 @@ public static class FeedEndpoints
             query = query.Where(e => e.Route == routeEnum);
         }
 
-        if (minScore.HasValue) query = query.Where(e => e.Score >= minScore.Value);
-        if (maxScore.HasValue) query = query.Where(e => e.Score <= maxScore.Value);
+        if (!string.IsNullOrWhiteSpace(minScore) &&
+            float.TryParse(minScore, NumberStyles.Float, CultureInfo.InvariantCulture, out var minVal))
+        {
+            query = query.Where(e => e.Score >= minVal);
+        }
+
+        if (!string.IsNullOrWhiteSpace(maxScore) &&
+            float.TryParse(maxScore, NumberStyles.Float, CultureInfo.InvariantCulture, out var maxVal))
+        {
+            query = query.Where(e => e.Score <= maxVal);
+        }
 
         var activeFeedback = !string.IsNullOrWhiteSpace(feedbackFilter) ? feedbackFilter : feedback;
         if (!string.IsNullOrWhiteSpace(activeFeedback))
@@ -173,15 +182,17 @@ public static class FeedEndpoints
                 : query.Where(e => e.Feedback == activeFeedback);
         }
 
-        if (fromDate.HasValue)
+        if (!string.IsNullOrWhiteSpace(fromDate) &&
+            DateOnly.TryParse(fromDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fromVal))
         {
-            var fromDt = new DateTimeOffset(fromDate.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), TimeSpan.Zero);
+            var fromDt = new DateTimeOffset(fromVal.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), TimeSpan.Zero);
             query = query.Where(e => e.ReceivedAt >= fromDt);
         }
 
-        if (toDate.HasValue)
+        if (!string.IsNullOrWhiteSpace(toDate) &&
+            DateOnly.TryParse(toDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var toVal))
         {
-            var toDt = new DateTimeOffset(toDate.Value.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), TimeSpan.Zero);
+            var toDt = new DateTimeOffset(toVal.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), TimeSpan.Zero);
             query = query.Where(e => e.ReceivedAt < toDt);
         }
 

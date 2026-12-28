@@ -258,6 +258,7 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
         Assert.True(declined.GetProperty("score").GetDouble() >= 0.85);
         Assert.DoesNotContain("vip@acme.example", declined.GetProperty("cleanedPayload").GetString());
         Assert.False(string.IsNullOrWhiteSpace(declined.GetProperty("simulationNote").GetString()));
+        Assert.True(declined.GetProperty("filteredFieldCount").GetInt32() >= 1);
 
         // 2. Same preset key ("stripe"), different submitted payload ($19 succeeded) -> quarantined (no stale desync)
         var smallResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
@@ -370,20 +371,20 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
         Assert.NotEqual(defResp.Headers.ETag?.Tag, quarResp.Headers.ETag?.Tag);
         Assert.NotEqual(defResp.Headers.ETag?.Tag, allResp.Headers.ETag?.Tag);
 
-        // JSON & CSV export with Content-Disposition: attachment
-        var expJson = await client.GetAsync($"/e/{epId}/events/export?format=json&route=quarantined");
+        // JSON & CSV export with Content-Disposition: attachment (including empty query params regression)
+        var expJson = await client.GetAsync($"/e/{epId}/events/export?format=json&RouteFilter=quarantined&MinScore=&MaxScore=&FromDate=&FeedbackFilter=");
         Assert.Equal(HttpStatusCode.OK, expJson.StatusCode);
         Assert.Contains("attachment", expJson.Content.Headers.ContentDisposition?.ToString());
         Assert.Equal(1, (await expJson.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("count").GetInt32());
 
-        var expCsv = await client.GetAsync($"/e/{epId}/events/export?format=csv&route=all");
+        var expCsv = await client.GetAsync($"/e/{epId}/events/export?format=csv&route=all&MinScore=&MaxScore=&FromDate=");
         Assert.Equal(HttpStatusCode.OK, expCsv.StatusCode);
         Assert.Contains("attachment", expCsv.Content.Headers.ContentDisposition?.ToString());
         var csvText = await expCsv.Content.ReadAsStringAsync();
         Assert.Contains("id,received_at,source_label,route,score", csvText);
         Assert.Contains("charge.succeeded", csvText);
 
-        // Feedback POST returns hx-swap-oob cell and does NOT double-count QuarantinedCnt
+        // Feedback POST returns valid HTML5 hx-swap-oob <span> (never bare <td>) and does NOT double-count QuarantinedCnt
         var eventsHtml = await client.GetStringAsync($"/e/{epId}/events");
         var csrfMatch = System.Text.RegularExpressions.Regex.Match(eventsHtml, """<meta name="csrf-token" content="([^"]+)"\s*/?>""");
         var fbReq = new HttpRequestMessage(HttpMethod.Post, $"/e/{epId}/events/{quarId}/feedback")
@@ -394,8 +395,8 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
         var fbResp = await client.SendAsync(fbReq);
         Assert.Equal(HttpStatusCode.OK, fbResp.StatusCode);
         var fbHtml = await fbResp.Content.ReadAsStringAsync();
-        Assert.Contains("hx-swap-oob=\"true\"", fbHtml);
-        Assert.Contains($"id=\"ev-fb-{quarId}\"", fbHtml);
+        Assert.Contains($"<span id=\"ev-fb-{quarId}\" hx-swap-oob=\"true\">correctly_dropped</span>", fbHtml);
+        Assert.DoesNotContain($"<td id=\"ev-fb-{quarId}\"", fbHtml);
 
         using (var scope = fixture.Factory.Services.CreateScope())
         {
