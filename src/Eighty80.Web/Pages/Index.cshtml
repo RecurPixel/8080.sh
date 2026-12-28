@@ -307,17 +307,23 @@
                     }
                 </ul>
                 <div class="mt-auto pt-4">
-                    @if (tier.Name == "Early Access")
+                    @if (tier.Name == "Pro")
                     {
-                        <a href="/early-access" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Join Early Access</a>
+                        <a href="/signin" class="btn-primary inline-block w-full rounded px-3 py-2 text-center text-xs font-medium">Sign in for Early Access</a>
                     }
                     else if (tier.Name == "Self-Hosted")
                     {
-                        <a href="/docs/self-hosting" class="inline-block w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Read Docker guide</a>
+                        <a href="/docs/self-hosting" class="inline-block w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Self-host guide</a>
                     }
                     else
                     {
-                        <a href="#playground" class="inline-block w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Try in playground</a>
+                        <form method="post" action="/api/v1/endpoints">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="preset" value="stripe" />
+                            <input type="hidden" name="ruleText" value="@firstPreset.PlainEnglishRule" />
+                            <input type="hidden" name="ruleMode" value="ai" />
+                            <button type="submit" class="w-full rounded border border-border-strong bg-surface-2 px-3 py-2 text-center text-xs font-medium text-text hover:border-accent">Create free endpoint</button>
+                        </form>
                     }
                 </div>
             </div>

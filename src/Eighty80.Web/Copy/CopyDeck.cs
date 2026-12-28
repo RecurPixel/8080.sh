@@ -255,45 +255,45 @@ public static class CopyDeck
 
     // Pricing / Cloud vs Self-Hosted
     public const string PricingTitle = "Simple pricing. Same codebase.";
-    public const string PricingSubtitle = "Start with a 24-hour anonymous endpoint, join early access, or self-host free with Docker.";
+    public const string PricingSubtitle = "Start free with 500 events/mo, use Pro free during Early Access, or self-host free with Docker.";
     public const string SelfHostedDockerCommand = "docker compose -f docker-compose.selfhosted.yml up -d";
 
     public static readonly CopyPricingTier[] PricingTiers =
     [
         new(
-            "Free Temporary",
+            "Free",
             "$0",
-            "24h anonymous endpoint",
-            "Try the real pipeline right now with zero signup.",
+            "500 events / mo",
+            "24h anonymous endpoints or permanent with Magic Link sign-in.",
             [
-                "No account or credit card required",
+                "24h anonymous or permanent with Magic Link",
                 "All 6 HMAC presets + 9 Notify channels",
-                "Private JSON Feed 1.1 with weak ETag",
-                "Expires automatically after 24 hours"
+                "48h quarantine log + JSON Feed 1.1",
+                "BYOK OpenRouter / OpenAI-compatible AI"
             ],
             false),
         new(
-            "Early Access",
+            "Pro",
             "$9 / mo",
-            "15,000 events / mo",
-            "Lock in permanent endpoints and early-adopter pricing.",
+            "15,000 events / mo · Free during Early Access",
+            "Billing isn't open yet. Sign in free during Early Access—we'll email before charging anything.",
             [
-                "Permanent endpoints + rule history",
-                "48h scrubbed payload quarantine log",
-                "BYOK OpenRouter / OpenAI-compatible AI",
-                "Priority retries & Paddle billing"
+                "Raised 15,000 events / mo quota",
+                "Managed Cloudflare clef-flash ZDR scoring",
+                "Permanent multi-endpoint workspace (/my/endpoints)",
+                "Rule history + 48h scrubbed quarantine log"
             ],
             true),
         new(
             "Self-Hosted",
             "Free / Docker",
             "Unlimited local events",
-            "One container + Postgres 17. Runs comfortably in 512 MB RAM.",
+            "Single container + Postgres 17. Runs comfortably in 512 MB RAM.",
             [
-                "Single-admin local login (/login)",
+                "Single container + Postgres 17 (FSL-1.1-Apache-2.0)",
+                "Local admin login (/login) + delivery log",
                 "Optional local Ollama (zero cloud calls)",
-                "Encrypted DataProtection key ring on disk",
-                "Auto-migrates schema on startup"
+                "Auto-migrates schema on boot"
             ],
             false)
     ];
