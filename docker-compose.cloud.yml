@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eighty80}
+      POSTGRES_USER: ${POSTGRES_USER:-eighty80}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eighty80} -d ${POSTGRES_DB:-eighty80}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  eighty80:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: eighty80:local
+    restart: unless-stopped
+    stop_grace_period: 25s
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${EIGHTY80_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      EIGHTY80_EDITION: Cloud
+      EIGHTY80_AUTO_MIGRATE: ${EIGHTY80_AUTO_MIGRATE:-false}
+      EIGHTY80_PUBLIC_URL: ${EIGHTY80_PUBLIC_URL:-https://8080.sh}
+      EIGHTY80_MASTER_KEY: ${EIGHTY80_MASTER_KEY:?Set EIGHTY80_MASTER_KEY (32-byte base64)}
+      EIGHTY80_MASTER_KEY_VERSION: ${EIGHTY80_MASTER_KEY_VERSION:-1}
+      EIGHTY80_MASTER_KEY_RING: ${EIGHTY80_MASTER_KEY_RING:-}
+      EIGHTY80_PAYLOAD_RETENTION_DAYS: 2
+      EIGHTY80_RETENTION_DAYS: 30
+      EIGHTY80_PADDLE_WEBHOOK_SECRET: ${EIGHTY80_PADDLE_WEBHOOK_SECRET:-}
+      EIGHTY80_PADDLE_PRO_PRICE_IDS: ${EIGHTY80_PADDLE_PRO_PRICE_IDS:-}
+      EIGHTY80_PADDLE_TEAM_PRICE_IDS: ${EIGHTY80_PADDLE_TEAM_PRICE_IDS:-}
+      EIGHTY80_CF_ACCOUNT_ID: ${EIGHTY80_CF_ACCOUNT_ID:-}
+      EIGHTY80_CF_API_TOKEN: ${EIGHTY80_CF_API_TOKEN:-}
+      EIGHTY80_JEV_API_KEY: ${EIGHTY80_JEV_API_KEY:-}
+      EIGHTY80_TURNSTILE_SITE_KEY: ${EIGHTY80_TURNSTILE_SITE_KEY:-}
+      EIGHTY80_TURNSTILE_SECRET_KEY: ${EIGHTY80_TURNSTILE_SECRET_KEY:-}
+      EIGHTY80_TURNSTILE_HOSTNAME: ${EIGHTY80_TURNSTILE_HOSTNAME:-}
+      EIGHTY80_PLAYGROUND_DAILY_CAP: ${EIGHTY80_PLAYGROUND_DAILY_CAP:-2000}
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eighty80};Username=${POSTGRES_USER:-eighty80};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+volumes:
+  pgdata:

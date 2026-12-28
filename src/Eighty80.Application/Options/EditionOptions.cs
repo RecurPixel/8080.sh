@@ -8,11 +8,18 @@ public sealed class EditionOptions
 
     public EditionMode Mode { get; set; } = EditionMode.SelfHosted;
     public int PayloadRetentionDays { get; set; } = 2;
+    public int EventMetadataRetentionDays { get; set; } = 30;
     public string? DataProtectionKeysPath { get; set; }
     public bool AutoMigrateOnBoot { get; set; } = true;
 
     public bool IsCloud => Mode == EditionMode.Cloud;
     public bool IsSelfHosted => Mode == EditionMode.SelfHosted;
+
+    // Edition feature gates
+    public bool BillingEnabled => IsCloud;
+    public bool LocalAdminAuthEnabled => IsSelfHosted;
+    public bool OllamaEnabled => IsSelfHosted;
+    public bool QuotasEnforced => IsCloud;
 
     public static EditionMode ParseMode(string? raw, bool requireExplicit = false)
     {
@@ -54,6 +61,12 @@ public sealed class EditionOptions
         {
             throw new InvalidOperationException(
                 $"PayloadRetentionDays must be between 1 and 365 (got {PayloadRetentionDays}).");
+        }
+
+        if (EventMetadataRetentionDays is < 1 or > 3650)
+        {
+            throw new InvalidOperationException(
+                $"EventMetadataRetentionDays must be between 1 and 3650 (got {EventMetadataRetentionDays}).");
         }
 
         if (DataProtectionKeysPath is not null && string.IsNullOrWhiteSpace(DataProtectionKeysPath))

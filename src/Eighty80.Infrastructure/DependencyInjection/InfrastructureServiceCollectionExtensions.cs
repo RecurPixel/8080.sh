@@ -1,6 +1,7 @@
 using Eighty80.Application.Abstractions;
 using Eighty80.Application.Options;
 using Eighty80.Infrastructure.Analytics;
+using Eighty80.Infrastructure.Billing;
 using Eighty80.Infrastructure.DecisionAi;
 using Eighty80.Infrastructure.Ingest;
 using Eighty80.Infrastructure.Jobs;
@@ -40,7 +41,37 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
 
         services.AddSingleton<DailyPartitionManager>();
+        services.AddSingleton<IGdprDeleteService, GdprDeleteService>();
         services.AddHostedService<PartitionStartupHostedService>();
+
+        // Phase 4: Paddle v2 Billing (Cloud edition)
+        services.Configure<PaddleBillingOptions>(opts =>
+        {
+            opts.WebhookSecret = configuration["EIGHTY80_PADDLE_WEBHOOK_SECRET"];
+            if (int.TryParse(configuration["EIGHTY80_PADDLE_REPLAY_WINDOW_SECONDS"], out var rw) && rw > 0)
+            {
+                opts.ReplayWindowSeconds = rw;
+            }
+
+            var proIds = configuration["EIGHTY80_PADDLE_PRO_PRICE_IDS"];
+            if (!string.IsNullOrWhiteSpace(proIds))
+            {
+                foreach (var id in proIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    opts.ProPriceIds.Add(id);
+                }
+            }
+
+            var teamIds = configuration["EIGHTY80_PADDLE_TEAM_PRICE_IDS"];
+            if (!string.IsNullOrWhiteSpace(teamIds))
+            {
+                foreach (var id in teamIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    opts.TeamPriceIds.Add(id);
+                }
+            }
+        });
+        services.AddSingleton<PaddleWebhookProcessor>();
 
         // Phase 2: Ingest, HMAC, PII Scrubbing & Atomic Quota
         services.AddSingleton<IngestTokenNegativeCache>();
@@ -119,6 +150,21 @@ public static class InfrastructureServiceCollectionExtensions
                 .ForJob(StuckOutboxReaperJob.Key)
                 .WithIdentity("stuck-outbox-reaper-trigger", "eighty80")
                 .WithSimpleSchedule(s => s.WithIntervalInSeconds(60).RepeatForever()));
+
+            q.AddJob<EventMetadataRetentionJob>(opts => opts.WithIdentity(EventMetadataRetentionJob.Key));
+            q.AddTrigger(opts => opts
+                .ForJob(EventMetadataRetentionJob.Key)
+                .WithIdentity("event-metadata-retention-trigger", "eighty80")
+                .WithCronSchedule("0 30 0 * * ?", cron => cron.InTimeZone(TimeZoneInfo.Utc)));
+
+            if (editionOptions.IsCloud)
+            {
+                q.AddJob<ExpiredEndpointPurgeJob>(opts => opts.WithIdentity(ExpiredEndpointPurgeJob.Key));
+                q.AddTrigger(opts => opts
+                    .ForJob(ExpiredEndpointPurgeJob.Key)
+                    .WithIdentity("expired-endpoint-purge-trigger", "eighty80")
+                    .WithCronSchedule("0 0 * * * ?", cron => cron.InTimeZone(TimeZoneInfo.Utc)));
+            }
         });
         services.AddQuartzHostedService(opts => opts.WaitForJobsToComplete = true);
 

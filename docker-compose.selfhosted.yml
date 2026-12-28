@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-eighty80}
+      POSTGRES_USER: ${POSTGRES_USER:-eighty80}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eighty80_change_me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-eighty80} -d ${POSTGRES_DB:-eighty80}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  eighty80:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: eighty80:local
+    restart: unless-stopped
+    stop_grace_period: 25s
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${EIGHTY80_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      EIGHTY80_EDITION: SelfHosted
+      EIGHTY80_AUTO_MIGRATE: "true"
+      EIGHTY80_KEY_RING_PATH: /app/keys
+      EIGHTY80_MASTER_KEY: ${EIGHTY80_MASTER_KEY:?Set EIGHTY80_MASTER_KEY (32-byte base64)}
+      EIGHTY80_ADMIN_EMAIL: ${EIGHTY80_ADMIN_EMAIL:-admin@localhost}
+      EIGHTY80_ADMIN_PASSWORD_HASH: ${EIGHTY80_ADMIN_PASSWORD_HASH:-}
+      EIGHTY80_ADMIN_PASSWORD: ${EIGHTY80_ADMIN_PASSWORD:-}
+      EIGHTY80_RETENTION_DAYS: ${EIGHTY80_RETENTION_DAYS:-30}
+      EIGHTY80_PAYLOAD_RETENTION_DAYS: ${EIGHTY80_PAYLOAD_RETENTION_DAYS:-2}
+      EIGHTY80_OLLAMA_BASE_URL: ${EIGHTY80_OLLAMA_BASE_URL:-http://ollama:11434}
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eighty80};Username=${POSTGRES_USER:-eighty80};Password=${POSTGRES_PASSWORD:-eighty80_change_me}
+    volumes:
+      - dpkeys:/app/keys
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  pgdata:
+  dpkeys:
+  ollama_data:

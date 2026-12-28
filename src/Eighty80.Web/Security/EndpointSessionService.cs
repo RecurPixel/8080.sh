@@ -1,12 +1,16 @@
 using System.Security.Cryptography;
 using System.Text;
+using Eighty80.Application.Options;
 using Eighty80.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Eighty80.Web.Security;
 
-public sealed class EndpointSessionService(IDataProtectionProvider dataProtectionProvider)
+public sealed class EndpointSessionService(
+    IDataProtectionProvider dataProtectionProvider,
+    IOptions<EditionOptions> editionOptions)
 {
     private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector("eighty80-endpoint-session-v1");
 
@@ -49,7 +53,7 @@ public sealed class EndpointSessionService(IDataProtectionProvider dataProtectio
             HttpOnly = true,
             SameSite = SameSiteMode.Strict,
             Secure = context.Request.IsHttps,
-            Path = $"/e/{endpointId:D}",
+            Path = "/",
             IsEssential = true,
             MaxAge = TimeSpan.FromDays(7)
         });
@@ -59,7 +63,7 @@ public sealed class EndpointSessionService(IDataProtectionProvider dataProtectio
     {
         context.Response.Cookies.Delete(GetCookieName(context.Request, endpointId), new CookieOptions
         {
-            Path = $"/e/{endpointId:D}",
+            Path = "/",
             HttpOnly = true,
             SameSite = SameSiteMode.Strict,
             Secure = context.Request.IsHttps
@@ -72,6 +76,14 @@ public sealed class EndpointSessionService(IDataProtectionProvider dataProtectio
         AppDbContext db,
         CancellationToken ct = default)
     {
+        // In SelfHosted edition, authenticated local Admin can open any /e/{id}* page directly.
+        if (editionOptions.Value.IsSelfHosted &&
+            context.User.Identity?.IsAuthenticated == true &&
+            context.User.IsInRole("Admin"))
+        {
+            return true;
+        }
+
         var cookieName = GetCookieName(context.Request, endpointId);
         if (!context.Request.Cookies.TryGetValue(cookieName, out var rawCookie) || string.IsNullOrEmpty(rawCookie))
         {
@@ -150,5 +162,56 @@ public sealed class EndpointSessionService(IDataProtectionProvider dataProtectio
             .SingleOrDefaultAsync(ct);
 
         return dbHash is not null && FixedTimeHashEquals(dbHash, candidateHash);
+    }
+
+    public async Task<List<Guid>> GetAuthorizedEndpointIdsFromCookiesAsync(
+        HttpContext context,
+        AppDbContext db,
+        CancellationToken ct = default)
+    {
+        var ids = new List<Guid>();
+        foreach (var (name, value) in context.Request.Cookies)
+        {
+            string? guidStr = null;
+            if (name.StartsWith("__Secure-ep_", StringComparison.Ordinal))
+            {
+                guidStr = name["__Secure-ep_".Length..];
+            }
+            else if (name.StartsWith("ep_", StringComparison.Ordinal))
+            {
+                guidStr = name["ep_".Length..];
+            }
+
+            if (guidStr is null || !Guid.TryParse(guidStr, out var epId) || string.IsNullOrEmpty(value))
+            {
+                continue;
+            }
+
+            try
+            {
+                var unprotected = _protector.Unprotect(value);
+                var parts = unprotected.Split(':', 2);
+                if (parts.Length != 2 || !Guid.TryParse(parts[0], out var parsedId) || parsedId != epId)
+                {
+                    continue;
+                }
+
+                var dbHash = await db.Endpoints.AsNoTracking()
+                    .Where(e => e.Id == epId)
+                    .Select(e => e.ManageTokenHash)
+                    .SingleOrDefaultAsync(ct);
+
+                if (dbHash is not null && FixedTimeHashEquals(dbHash, parts[1]))
+                {
+                    ids.Add(epId);
+                }
+            }
+            catch (CryptographicException)
+            {
+                // Ignore invalid or expired cookies
+            }
+        }
+
+        return ids;
     }
 }

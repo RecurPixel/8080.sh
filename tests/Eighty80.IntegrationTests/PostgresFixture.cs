@@ -22,6 +22,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         .WithPassword("eighty80_test_pw")
         .Build();
 
+    public const string PaddleWebhookSecret = "pdl_ntfset_phase4_test_secret";
+
     public string ConnectionString => Container.GetConnectionString();
 
     public string MasterKeyBase64 { get; } = GenerateMasterKey();
@@ -41,6 +43,9 @@ public sealed class PostgresFixture : IAsyncLifetime
                 builder.UseSetting(SecretProtectorOptions.MasterKeyEnvVar, MasterKeyBase64);
                 builder.UseSetting("EIGHTY80_AUTO_MIGRATE", "true");
                 builder.UseSetting("EIGHTY80_PAYLOAD_RETENTION_DAYS", "2");
+                builder.UseSetting("EIGHTY80_PADDLE_WEBHOOK_SECRET", PaddleWebhookSecret);
+                builder.UseSetting("EIGHTY80_PADDLE_PRO_PRICE_IDS", "pri_pro_monthly");
+                builder.UseSetting("EIGHTY80_PADDLE_TEAM_PRICE_IDS", "pri_team_monthly");
 
                 // Test-only overrides so Notify Webhook channel can target local Kestrel (127.0.0.1 HTTP)
                 builder.ConfigureTestServices(services =>

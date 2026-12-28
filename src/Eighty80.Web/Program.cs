@@ -31,7 +31,11 @@ var editionOptions = new EditionOptions
     PayloadRetentionDays = int.TryParse(builder.Configuration["EIGHTY80_PAYLOAD_RETENTION_DAYS"], out var retDays)
         ? retDays
         : 2,
-    DataProtectionKeysPath = builder.Configuration["EIGHTY80_DP_KEYS_PATH"],
+    EventMetadataRetentionDays = int.TryParse(builder.Configuration["EIGHTY80_RETENTION_DAYS"], out var metaDays)
+        ? metaDays
+        : 30,
+    DataProtectionKeysPath = builder.Configuration["EIGHTY80_KEY_RING_PATH"]
+        ?? builder.Configuration["EIGHTY80_DP_KEYS_PATH"],
     AutoMigrateOnBoot = bool.TryParse(builder.Configuration["EIGHTY80_AUTO_MIGRATE"], out var autoMigrate)
         ? autoMigrate
         : editionMode == EditionMode.SelfHosted
@@ -41,6 +45,7 @@ builder.Services.Configure<EditionOptions>(opts =>
 {
     opts.Mode = editionOptions.Mode;
     opts.PayloadRetentionDays = editionOptions.PayloadRetentionDays;
+    opts.EventMetadataRetentionDays = editionOptions.EventMetadataRetentionDays;
     opts.DataProtectionKeysPath = editionOptions.DataProtectionKeysPath;
     opts.AutoMigrateOnBoot = editionOptions.AutoMigrateOnBoot;
 });
@@ -80,6 +85,15 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // 6. DataProtection key ring persistence + at-rest encryption
@@ -94,7 +108,9 @@ if (editionOptions.IsCloud)
 else
 {
     var keysPath = editionOptions.DataProtectionKeysPath
-        ?? Path.Combine(builder.Environment.ContentRootPath, "dp-keys");
+        ?? (builder.Environment.IsDevelopment()
+            ? Path.Combine(builder.Environment.ContentRootPath, "dp-keys")
+            : "/app/keys");
     Directory.CreateDirectory(keysPath);
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 }
@@ -115,9 +131,34 @@ else
         });
 }
 
-// 7. Authentication & Admin policy for /admin/notify
+// 7. Authentication & Admin policy for /admin/notify, /admin/endpoints, and /_design
+var useHttpsCookies = builder.Configuration["EIGHTY80_PUBLIC_URL"]?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true;
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie();
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = useHttpsCookies ? "__Secure-8080_admin" : "8080_admin";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = useHttpsCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+        options.LoginPath = "/login";
+        options.Events.OnRedirectToLogin = ctx =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api"))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+
+            ctx.Response.Redirect(ctx.RedirectUri);
+            return Task.CompletedTask;
+        };
+    });
+
+var localAdminAuth = new LocalAdminAuthService(
+    builder.Configuration["EIGHTY80_ADMIN_EMAIL"],
+    builder.Configuration["EIGHTY80_ADMIN_PASSWORD_HASH"],
+    builder.Configuration["EIGHTY80_ADMIN_PASSWORD"]);
+builder.Services.AddSingleton(localAdminAuth);
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Admin", policy => policy
@@ -178,6 +219,12 @@ if (secretProtectorOptions.IsEphemeralDevelopmentKey)
         "EIGHTY80_MASTER_KEY is not set; using an ephemeral Development-only key. Data encrypted in this session will not decrypt after restart.");
 }
 
+if (editionOptions.IsSelfHosted && localAdminAuth.UsedPlaintextPassword)
+{
+    app.Logger.LogWarning(
+        "EIGHTY80_ADMIN_PASSWORD was supplied in plaintext and hashed at startup. Prefer EIGHTY80_ADMIN_PASSWORD_HASH in production.");
+}
+
 // ForwardedHeaders MUST run before RateLimiter
 app.UseForwardedHeaders();
 app.UseRateLimiter();
@@ -185,9 +232,10 @@ app.UseRateLimiter();
 app.UseMiddleware<CspNonceMiddleware>();
 app.UseStaticFiles();
 
-// Friendly error pages for browser HTML routes only (never rewrite API/ingest/feed/health/admin)
+// Friendly error pages for browser GET HTML routes only (never rewrite API/ingest/feed/health/admin/POSTs)
 app.UseWhen(
-    ctx => !ctx.Request.Path.StartsWithSegments("/in") &&
+    ctx => HttpMethods.IsGet(ctx.Request.Method) &&
+           !ctx.Request.Path.StartsWithSegments("/in") &&
            !ctx.Request.Path.StartsWithSegments("/api") &&
            !ctx.Request.Path.StartsWithSegments("/feed") &&
            !ctx.Request.Path.StartsWithSegments("/healthz") &&
@@ -213,13 +261,16 @@ app.MapHealthChecks("/readyz", new HealthCheckOptions
     Predicate = check => check.Tags.Contains("ready")
 });
 
-// Phase 2 & 3 Minimal API endpoints
+// Phase 2, 3 & 4 Minimal API endpoints
 app.MapIngestEndpoints();
 app.MapDestinationTestEndpoints();
 app.MapEndpointManagementEndpoints();
 app.MapSseEndpoints();
 app.MapFeedEndpoints();
 app.MapPlaygroundEndpoints();
+app.MapPaddleWebhookEndpoints();
+app.MapGdprEndpoints();
+app.MapLocalAuthEndpoints();
 
 // Phase 3 Razor Pages
 app.MapRazorPages();

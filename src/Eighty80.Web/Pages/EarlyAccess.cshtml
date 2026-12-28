@@ -1,12 +1,36 @@
 @page "/early-access"
+@model Eighty80.Web.Pages.EarlyAccessModel
 @{
     ViewData["Title"] = "Early access";
 }
 <div class="max-w-xl rounded border border-border bg-surface p-6">
-    <h1 class="text-xl font-semibold text-text">Early access</h1>
-    <p class="mt-2 text-sm text-text-2">Cloud accounts with Paddle billing arrive in Phase 4. Until then, launch a 24h anonymous sandbox on the home page or self-host the MIT Docker stack with PostgreSQL 17.</p>
-    <div class="mt-4 flex gap-3">
-        <a href="/" class="rounded border border-accent bg-accent px-3 py-1.5 text-xs font-medium text-white">Try the playground</a>
-        <a href="/docs" class="rounded border border-border-strong bg-surface-2 px-3 py-1.5 text-xs font-medium text-text">Read the docs</a>
-    </div>
+    <h1 class="text-xl font-semibold text-text">Early access &amp; keep your endpoint</h1>
+    <p class="mt-2 text-sm text-text-2">Leave your email to register for Cloud access and claim any active 24h anonymous endpoint open in this browser so it does not expire.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="mt-4 rounded border border-danger px-3 py-2 text-xs text-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (Model.Submitted)
+    {
+        <div class="mt-4 rounded border border-forwarded bg-surface-2 p-4 text-xs text-text">
+            <div class="font-semibold text-forwarded">You're on the list.</div>
+            <p class="mt-1 text-text-2">Saved <span class="font-mono text-text">@Model.ConfirmedEmail</span>.</p>
+            @if (Model.ClaimedEndpoints > 0)
+            {
+                <p class="mt-1 text-text-2">Linked @Model.ClaimedEndpoints active endpoint(s) to your account and removed their 24h expiration.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <form method="post" class="mt-4 space-y-3 text-xs">
+            <div>
+                <label for="ea-email" class="mb-1 block text-text-2">Email address</label>
+                <input id="ea-email" name="email" type="email" required placeholder="you@company.com" class="w-full rounded border border-border bg-surface-2 px-3 py-2 font-mono text-text" />
+            </div>
+            <button type="submit" class="rounded border border-accent bg-accent px-4 py-2 font-medium text-white hover:opacity-90">Save email &amp; claim endpoint</button>
+        </form>
+    }
 </div>

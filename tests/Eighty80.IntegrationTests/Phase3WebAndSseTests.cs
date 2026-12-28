@@ -166,6 +166,21 @@ public sealed class Phase3WebAndSseTests(PostgresFixture fixture)
             Assert.Contains(secondEventId.ToString("D"), sseBody);
         }
 
+        // Wait briefly for background worker to score firstEventId so the feed ETag is stable
+        var scoreDeadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (DateTimeOffset.UtcNow < scoreDeadline)
+        {
+            using var scope = fixture.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var r = await db.Events.AsNoTracking().Where(e => e.Id == firstEventId).Select(e => e.Route).SingleAsync();
+            if (r != EventRoute.Pending)
+            {
+                break;
+            }
+
+            await Task.Delay(50);
+        }
+
         // JSON Feed 1.1 returns application/feed+json, _x8080, weak ETag, and 304 Not Modified on If-None-Match
         var feedResp = await client.GetAsync($"/feed/{feedToken}.json");
         Assert.Equal(HttpStatusCode.OK, feedResp.StatusCode);

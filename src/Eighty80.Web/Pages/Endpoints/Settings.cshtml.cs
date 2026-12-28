@@ -19,6 +19,7 @@ public sealed class EndpointSettingsModel(
     EndpointSessionService sessionService,
     ISecretProtector secretProtector,
     DestinationDispatcher dispatcher,
+    IGdprDeleteService gdprDeleteService,
     IOptions<EditionOptions> editionOptions) : PageModel
 {
     public bool UnauthorizedView { get; private set; }
@@ -274,12 +275,7 @@ public sealed class EndpointSettingsModel(
             return Unauthorized();
         }
 
-        var ep = await db.Endpoints.SingleOrDefaultAsync(e => e.Id == id, ct);
-        if (ep is not null)
-        {
-            db.Endpoints.Remove(ep);
-            await db.SaveChangesAsync(ct);
-        }
+        await gdprDeleteService.DeleteEndpointAsync(id, ct);
 
         sessionService.ClearSessionCookie(HttpContext, id);
         return Redirect("/");
