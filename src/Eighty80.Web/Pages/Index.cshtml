@@ -49,7 +49,7 @@
             </form>
             <a href="#playground" class="rounded border border-border-strong bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-2">@CopyDeck.HeroSecondaryCta</a>
         </div>
-        <p class="mt-3 text-xs text-text-3">@CopyDeck.HeroFootnote</p>
+        <p class="mt-3 text-xs text-text-3">@(EditionOptions.Value.IsCloud ? CopyDeck.HeroFootnote : CopyDeck.HeroFootnoteSelfHosted)</p>
     </div>
     <div class="min-w-0 lg:col-span-6">
         @await Html.PartialAsync("_HeroPipeline")
@@ -131,7 +131,7 @@
             </div>
 
             <div class="mt-auto border-t border-border pt-3">
-                <button type="submit" form="pg-create-form" class="w-full rounded border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text hover:border-accent">@CopyDeck.PlaygroundCreateButton</button>
+                <button type="submit" form="pg-create-form" class="w-full rounded border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text hover:border-accent">@(EditionOptions.Value.IsCloud ? CopyDeck.PlaygroundCreateButton : CopyDeck.PlaygroundCreateButtonSelfHosted)</button>
             </div>
         </form>
 

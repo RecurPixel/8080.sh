@@ -41,6 +41,7 @@ public static class CopyDeck
     public const string HeroPrimaryCta = "Create a free endpoint";
     public const string HeroSecondaryCta = "Try the playground";
     public const string HeroFootnote = "No signup. Temporary endpoints last 24 hours. Self-host free with Docker.";
+    public const string HeroFootnoteSelfHosted = "Self-hosted mode. Permanent endpoints with unlimited local events.";
 
     // Playground
     public const string PlaygroundTitle = "Test a rule on real webhook shapes";
@@ -50,6 +51,7 @@ public static class CopyDeck
     public const string PlaygroundStep3 = "3. See what happens";
     public const string PlaygroundRunButton = "Score payload";
     public const string PlaygroundCreateButton = "Create 24h endpoint with this rule";
+    public const string PlaygroundCreateButtonSelfHosted = "Create endpoint with this rule";
 
     public static readonly CopyPresetSample[] PlaygroundPresets =
     [
