@@ -1,0 +1,22 @@
+# .NET build outputs
+bin/
+obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.cache
+
+# Local secrets & runtime state
+.env
+.env.local
+dp-keys/
+*.pfx
+*.p12
+
+# IDE & OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

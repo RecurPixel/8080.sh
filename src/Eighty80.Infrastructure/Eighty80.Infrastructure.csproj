@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Eighty80.Domain\Eighty80.Domain.csproj" />
+    <ProjectReference Include="..\Eighty80.Application\Eighty80.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.15.1" />
+
+    <!-- Exact 13 RecurPixel.Notify v0.4.0 packages (NO RecurPixel.Notify.Sdk) -->
+    <PackageReference Include="RecurPixel.Notify" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Webhook" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Slack" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Discord" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Teams" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Telegram" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.GoogleChat" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.PagerDuty" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Ntfy" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Pushover" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.OpenTelemetry" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Dashboard" Version="0.4.0" />
+    <PackageReference Include="RecurPixel.Notify.Dashboard.EfCore" Version="0.4.0" />
+  </ItemGroup>
+</Project>
