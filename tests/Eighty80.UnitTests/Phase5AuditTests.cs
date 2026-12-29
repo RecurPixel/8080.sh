@@ -184,6 +184,33 @@ public sealed class Phase5AuditTests
         Assert.Contains("window.turnstile.getResponse", js, StringComparison.Ordinal);
         Assert.Contains("cf-turnstile-response", js, StringComparison.Ordinal);
         Assert.Contains("window.turnstile.reset", js, StringComparison.Ordinal);
+        Assert.Contains("onPgTsOk", js, StringComparison.Ordinal);
+        Assert.Contains("onPgTsExp", js, StringComparison.Ordinal);
+        Assert.Contains("Verifying", js, StringComparison.Ordinal);
         Assert.Contains("if(!tsWrap)runScore()", js, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AppVersionInfo_Parse_HandlesTaggedSemVer_Metadata_Dev_AndDefault()
+    {
+        var tagged = AppVersionInfo.Parse("v1.0.3");
+        Assert.Equal("v1.0.3", tagged.DisplayVersion);
+        Assert.True(tagged.IsTaggedRelease);
+        Assert.Equal("https://github.com/RecurPixel/8080.sh/releases/tag/v1.0.3", tagged.ReleaseUrl);
+
+        var bareWithMeta = AppVersionInfo.Parse("1.0.3+abc1234");
+        Assert.Equal("v1.0.3", bareWithMeta.DisplayVersion);
+        Assert.True(bareWithMeta.IsTaggedRelease);
+        Assert.Equal("https://github.com/RecurPixel/8080.sh/releases/tag/v1.0.3", bareWithMeta.ReleaseUrl);
+
+        var dev = AppVersionInfo.Parse("dev");
+        Assert.Equal("dev", dev.DisplayVersion);
+        Assert.False(dev.IsTaggedRelease);
+        Assert.Equal(AppVersionInfo.ReleasesUrl, dev.ReleaseUrl);
+
+        var defaultUnstamped = AppVersionInfo.Parse("1.0.0+0123456789");
+        Assert.Equal("dev", defaultUnstamped.DisplayVersion);
+        Assert.False(defaultUnstamped.IsTaggedRelease);
+        Assert.Equal(AppVersionInfo.ReleasesUrl, defaultUnstamped.ReleaseUrl);
     }
 }

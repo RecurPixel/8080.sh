@@ -16,6 +16,10 @@
         </thead>
         <tbody>
             <tr>
+                <td>Version</td>
+                <td><a href="@Eighty80.Web.Services.AppVersionInfo.ReleaseUrl" target="_blank" rel="noopener" class="text-accent hover:underline">@Eighty80.Web.Services.AppVersionInfo.DisplayVersion</a></td>
+            </tr>
+            <tr>
                 <td>PostgreSQL 17</td>
                 <td class="@(Model.DatabaseHealthy ? "text-forwarded" : "text-danger")">@(Model.DatabaseHealthy ? "healthy" : "degraded")</td>
             </tr>

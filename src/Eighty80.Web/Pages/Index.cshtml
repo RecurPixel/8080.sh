@@ -6,6 +6,7 @@
     ViewData["Description"] = "Plain-English alert filter for noisy webhooks. Verify raw-byte HMAC signatures, scrub PII, score every event with one rule, and keep dropped payloads for 48 hours.";
     ViewData["CanonicalPath"] = "/";
     var firstPreset = CopyDeck.PlaygroundPresets[0];
+    var isSignedInCloud = EditionOptions.Value.IsCloud && Eighty80.Web.Services.CloudMagicLinkService.TryGetAccountId(User, out _);
     var nonce = CspNonceMiddleware.GetNonce(HttpContext);
     var siteBaseUrl = EditionOptions.Value.ResolvePublicBaseUrl(HttpContext.Request.Scheme, HttpContext.Request.Host.ToString());
     var jsonLd = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
@@ -116,7 +117,7 @@
 
             @if (Model.TurnstileEnabled)
             {
-                <div id="pg-turnstile" class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
+                <div id="pg-turnstile" class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run" data-callback="onPgTsOk" data-expired-callback="onPgTsExp" data-error-callback="onPgTsExp"></div>
             }
 
             <button type="submit" id="pg-run-btn" class="btn-primary rounded px-3.5 py-2 text-xs font-medium">@CopyDeck.PlaygroundRunButton</button>
@@ -131,7 +132,7 @@
             </div>
 
             <div class="mt-auto border-t border-border pt-3">
-                <button type="submit" form="pg-create-form" class="w-full rounded border border-border-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-text hover:border-accent">@(EditionOptions.Value.IsCloud ? CopyDeck.PlaygroundCreateButton : CopyDeck.PlaygroundCreateButtonSelfHosted)</button>
+                <button type="submit" form="pg-create-form" class="btn-cta w-full rounded px-3.5 py-2.5 text-xs font-semibold">@(EditionOptions.Value.IsCloud && !isSignedInCloud ? CopyDeck.PlaygroundCreateButton : CopyDeck.PlaygroundCreateButtonSelfHosted) &rarr;</button>
             </div>
         </form>
 

@@ -123,4 +123,53 @@ public sealed class Phase3ServicesUnitTests
         Assert.Contains("role=\"meter\"", meterSvg);
         Assert.DoesNotContain("style=", meterSvg);
     }
+
+    [Fact]
+    public async Task SseStream_DisconnectMidWait_ThrowsZeroNotSupportedExceptionsAndCleansUpSubscriber()
+    {
+        var broadcaster = new Eighty80.Infrastructure.Streaming.EventStreamBroadcaster();
+        var endpointId = Guid.CreateVersion7();
+
+        for (var i = 0; i < 10; i++)
+        {
+            using var cts = new CancellationTokenSource();
+            var receivedPing = false;
+
+            var streamTask = Task.Run(async () =>
+            {
+                try
+                {
+                    await foreach (var item in Eighty80.Web.Endpoints.SseEndpoints.StreamLiveLoopAsync(
+                        endpointId,
+                        broadcaster,
+                        pingInterval: TimeSpan.FromMilliseconds(5),
+                        idleTimeout: TimeSpan.FromSeconds(5),
+                        cts.Token))
+                    {
+                        if (item.EventType == "ping")
+                        {
+                            receivedPing = true;
+                            await Task.Delay(2);
+                            await cts.CancelAsync();
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+
+            await streamTask;
+            Assert.True(receivedPing);
+        }
+
+        // Publish after all cancelled streams finish; must succeed cleanly with zero exceptions
+        broadcaster.Publish(new Eighty80.Application.Abstractions.EventStreamMessage(
+            Guid.CreateVersion7(),
+            endpointId,
+            "test",
+            Eighty80.Domain.Enums.EventRoute.Forwarded,
+            0.9f,
+            DateTimeOffset.UtcNow));
+    }
 }

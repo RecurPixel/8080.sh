@@ -89,7 +89,23 @@ public static class SseEndpoints
         }
 
         // Stream live events + 15s PeriodicTimer ping keepalives until 2m idle cap or disconnect
-        using var pingTimer = new PeriodicTimer(PingInterval);
+        await foreach (var sseItem in StreamLiveLoopAsync(endpointId, broadcaster, PingInterval, IdleTimeout, idleCts.Token))
+        {
+            yield return sseItem;
+        }
+    }
+
+    public static async IAsyncEnumerable<SseItem<string>> StreamLiveLoopAsync(
+        Guid endpointId,
+        IEventStreamBroadcaster broadcaster,
+        TimeSpan pingInterval,
+        TimeSpan idleTimeout,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        idleCts.CancelAfter(idleTimeout);
+
+        using var pingTimer = new PeriodicTimer(pingInterval);
         var enumerator = broadcaster.SubscribeAsync(endpointId, idleCts.Token).GetAsyncEnumerator(idleCts.Token);
 
         Task<bool>? moveNextTask = null;
@@ -116,12 +132,13 @@ public static class SseEndpoints
                         break;
                     }
 
+                    moveNextTask = null;
                     if (!hasItem)
                     {
                         break;
                     }
 
-                    idleCts.CancelAfter(IdleTimeout);
+                    idleCts.CancelAfter(idleTimeout);
                     yield return ToSseItem(enumerator.Current);
                     moveNextTask = enumerator.MoveNextAsync().AsTask();
                 }
@@ -137,6 +154,7 @@ public static class SseEndpoints
                         break;
                     }
 
+                    pingTask = null;
                     if (!ticked)
                     {
                         break;
@@ -149,6 +167,30 @@ public static class SseEndpoints
         }
         finally
         {
+            await idleCts.CancelAsync();
+
+            if (moveNextTask is not null)
+            {
+                try
+                {
+                    await moveNextTask;
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
+
+            if (pingTask is not null)
+            {
+                try
+                {
+                    await pingTask;
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
+
             await enumerator.DisposeAsync();
         }
     }

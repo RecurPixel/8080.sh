@@ -4,6 +4,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG TARGETARCH
 ARG TAILWIND_VERSION=v4.1.18
+ARG APP_VERSION=dev
 WORKDIR /src
 
 # Download pinned Debian/glibc Tailwind v4 standalone CLI (never musl)
@@ -30,7 +31,7 @@ RUN /usr/local/bin/tailwindcss \
       -i src/Eighty80.Web/Styles/app.css \
       -o src/Eighty80.Web/wwwroot/css/app.css \
       --minify \
-    && dotnet publish src/Eighty80.Web/Eighty80.Web.csproj -c Release -o /app/publish --no-restore
+    && dotnet publish src/Eighty80.Web/Eighty80.Web.csproj -c Release -o /app/publish --no-restore -p:InformationalVersion="${APP_VERSION}"
 
 # --- Runtime stage (non-root UID 1654 / APP_UID) ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

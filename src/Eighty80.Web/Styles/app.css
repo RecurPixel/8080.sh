@@ -269,6 +269,14 @@
   color: var(--text);
 }
 
+.banner-save {
+  border-color: color-mix(in srgb, var(--review) 45%, transparent);
+  border-left-width: 4px;
+  border-left-color: var(--review);
+  background-color: color-mix(in srgb, var(--review) 10%, var(--surface));
+  color: var(--text);
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -307,6 +315,22 @@
 
 .btn-primary:hover {
   opacity: 0.92;
+}
+
+.btn-cta {
+  background-color: #16181A;
+  border: 1px solid #16181A;
+  color: #FFFFFF;
+}
+
+.dark .btn-cta {
+  background-color: #ECEDEE;
+  border: 1px solid #ECEDEE;
+  color: #0F1113;
+}
+
+.btn-cta:hover {
+  opacity: 0.9;
 }
 
 .status-pulse {
