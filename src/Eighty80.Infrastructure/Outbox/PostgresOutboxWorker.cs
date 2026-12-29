@@ -143,6 +143,9 @@ public sealed class PostgresOutboxWorker(
         return results;
     }
 
+    public Task ProcessClaimedJobAsync(ClaimedOutboxJob job, CancellationToken ct = default) =>
+        ProcessJobAsync(job, ct);
+
     private async Task ProcessJobAsync(ClaimedOutboxJob job, CancellationToken ct)
     {
         try

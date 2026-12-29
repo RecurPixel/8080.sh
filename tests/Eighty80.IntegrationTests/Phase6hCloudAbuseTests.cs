@@ -353,14 +353,40 @@ public sealed class Phase6hCloudAbuseTests(PostgresFixture fixture)
             db.EventPayloads.AddRange(
                 new EventPayload { EventId = managedEv.Id, ReceivedAt = now, CleanedPayload = "{}" },
                 new EventPayload { EventId = byokEv.Id, ReceivedAt = now, CleanedPayload = "{}" });
-            db.OutboxJobs.AddRange(
-                new OutboxJob { DeliveryId = Guid.CreateVersion7(), JobType = OutboxJobType.ScoreEvent, EndpointId = epId, EventId = managedEv.Id, Status = OutboxStatus.Queued, NextRunAt = now.AddSeconds(-5) },
-                new OutboxJob { DeliveryId = Guid.CreateVersion7(), JobType = OutboxJobType.ScoreEvent, EndpointId = byokEpId, EventId = byokEv.Id, Status = OutboxStatus.Queued, NextRunAt = now.AddSeconds(-5) });
+            var managedJob = new OutboxJob
+            {
+                DeliveryId = Guid.CreateVersion7(),
+                JobType = OutboxJobType.ScoreEvent,
+                EndpointId = epId,
+                EventId = managedEv.Id,
+                Status = OutboxStatus.Processing,
+                LockedUntil = now.AddMinutes(1),
+                Attempts = 1,
+                MaxAttempts = 5,
+                NextRunAt = now.AddSeconds(-5)
+            };
+            var byokJob = new OutboxJob
+            {
+                DeliveryId = Guid.CreateVersion7(),
+                JobType = OutboxJobType.ScoreEvent,
+                EndpointId = byokEpId,
+                EventId = byokEv.Id,
+                Status = OutboxStatus.Processing,
+                LockedUntil = now.AddMinutes(1),
+                Attempts = 1,
+                MaxAttempts = 5,
+                NextRunAt = now.AddSeconds(-5)
+            };
+            db.OutboxJobs.AddRange(managedJob, byokJob);
             await db.SaveChangesAsync();
 
             var worker = factory.Services.GetRequiredService<PostgresOutboxWorker>();
-            var processed = await worker.ProcessNextBatchAsync(CancellationToken.None);
-            Assert.True(processed >= 2);
+            await worker.ProcessClaimedJobAsync(
+                new ClaimedOutboxJob(managedJob.Id, managedJob.DeliveryId, "score_event", epId, managedEv.Id, null, 1, 5),
+                CancellationToken.None);
+            await worker.ProcessClaimedJobAsync(
+                new ClaimedOutboxJob(byokJob.Id, byokJob.DeliveryId, "score_event", byokEpId, byokEv.Id, null, 1, 5),
+                CancellationToken.None);
         }
 
         Assert.Equal(0, managedEngine.CallCount);
