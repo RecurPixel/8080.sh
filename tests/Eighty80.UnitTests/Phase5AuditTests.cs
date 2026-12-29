@@ -172,4 +172,18 @@ public sealed class Phase5AuditTests
         Assert.NotEqual(defaultTag, allTag);
         Assert.NotEqual(quarTag, allTag);
     }
+
+    [Fact]
+    public void AppJs_PlaygroundTurnstile_ReadsToken_ResetsAfterRequest_AndGuardsAutoRun()
+    {
+        var root = FindRepoRoot();
+        var js = File.ReadAllText(Path.Combine(root, "src", "Eighty80.Web", "wwwroot", "js", "app.js"));
+        var index = File.ReadAllText(Path.Combine(root, "src", "Eighty80.Web", "Pages", "Index.cshtml"));
+
+        Assert.Contains("id=\"pg-turnstile\"", index, StringComparison.Ordinal);
+        Assert.Contains("window.turnstile.getResponse", js, StringComparison.Ordinal);
+        Assert.Contains("cf-turnstile-response", js, StringComparison.Ordinal);
+        Assert.Contains("window.turnstile.reset", js, StringComparison.Ordinal);
+        Assert.Contains("if(!tsWrap)runScore()", js, StringComparison.Ordinal);
+    }
 }

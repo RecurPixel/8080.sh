@@ -245,7 +245,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(options =>
     {
         options.Cookie.HttpOnly = true;
-        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SameSite = editionOptions.IsCloud ? SameSiteMode.Lax : SameSiteMode.Strict;
         options.Cookie.SecurePolicy = useHttpsCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 
         if (editionOptions.IsCloud)

@@ -104,4 +104,18 @@ public sealed class ForwardedHeadersConfigTests
 
         Assert.Contains("not-a-cidr", ex.Message);
     }
+
+    [Fact]
+    public async Task DefaultDualStackCidrs_AcceptIpv4MappedIpv6DockerBridgeProxy()
+    {
+        const string dualStack = "172.16.0.0/12,10.0.0.0/8,192.168.0.0/16,::ffff:172.16.0.0/108,::ffff:10.0.0.0/104,::ffff:192.168.0.0/112";
+        var ctx = await RunMiddlewareAsync(
+            dualStack,
+            IPAddress.Parse("::ffff:172.18.0.1"),
+            "203.0.113.55",
+            "https");
+
+        Assert.Equal(IPAddress.Parse("203.0.113.55"), ctx.Connection.RemoteIpAddress);
+        Assert.Equal("https", ctx.Request.Scheme);
+    }
 }

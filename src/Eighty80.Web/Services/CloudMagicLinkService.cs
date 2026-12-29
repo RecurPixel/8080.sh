@@ -146,7 +146,7 @@ public sealed class CloudMagicLinkService : IDisposable
                 _cooldownCache.Set(normalized, expiry, new MemoryCacheEntryOptions
                 {
                     Size = 1,
-                    AbsoluteExpiration = expiry
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(_abuseOptions.EmailCooldownSeconds)
                 });
             }
 
@@ -219,7 +219,7 @@ public sealed class CloudMagicLinkService : IDisposable
             _consumedTokenCache.Set(hashKey, true, new MemoryCacheEntryOptions
             {
                 Size = 1,
-                AbsoluteExpiration = now.Add(DefaultLifetime)
+                AbsoluteExpirationRelativeToNow = DefaultLifetime
             });
         }
 

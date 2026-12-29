@@ -19,11 +19,19 @@ public sealed class SignInModel(
     public bool TurnstileEnabled => !string.IsNullOrWhiteSpace(turnstileOptions.SiteKey) && !string.IsNullOrWhiteSpace(turnstileOptions.SecretKey);
     public string? TurnstileSiteKey => turnstileOptions.SiteKey;
 
-    public IActionResult OnGet(string? sent, string? error)
+    public IActionResult OnGet(string? sent, string? error, string? returnUrl)
     {
         if (!editionOptions.Value.IsCloud)
         {
             return NotFound();
+        }
+
+        if (CloudMagicLinkService.TryGetAccountId(User, out _))
+        {
+            var target = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? returnUrl
+                : "/my/endpoints";
+            return Redirect(target);
         }
 
         Sent = sent == "1";

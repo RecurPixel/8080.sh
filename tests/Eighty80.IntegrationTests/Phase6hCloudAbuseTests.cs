@@ -366,4 +366,61 @@ public sealed class Phase6hCloudAbuseTests(PostgresFixture fixture)
         Assert.Equal(0, managedEngine.CallCount);
         Assert.Equal(1, byokEngine.CallCount);
     }
+
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(handler(request));
+    }
+
+    [Fact]
+    public async Task Playground_WithTurnstileEnabled_RejectsEmptyToken_AndAcceptsValidToken()
+    {
+        await using var factory = fixture.Factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("EIGHTY80_EDITION", "Cloud");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(new TurnstileOptions
+                {
+                    SiteKey = "site-test",
+                    SecretKey = "secret-test",
+                    ExpectedAction = "playground_run"
+                });
+                services.AddSingleton(sp =>
+                {
+                    var opts = sp.GetRequiredService<TurnstileOptions>();
+                    var http = new HttpClient(new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("""{"success":true,"action":"playground_run"}""", Encoding.UTF8, "application/json")
+                    }));
+                    return new TurnstileValidator(http, opts);
+                });
+            });
+        });
+
+        using var client = factory.CreateClient();
+
+        var missingResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
+        {
+            preset = "stripe",
+            ruleText = "Did a payment fail?",
+            payloadJson = """{"type":"invoice.payment_failed","data":{"object":{"amount_due":25000,"currency":"usd"}}}""",
+            ruleMode = "ai",
+            turnstileToken = ""
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingResp.StatusCode);
+        var missingJson = await missingResp.Content.ReadAsStringAsync();
+        Assert.Contains("Verification challenge is required.", missingJson);
+
+        var okResp = await client.PostAsJsonAsync("/api/v1/playground/run", new
+        {
+            preset = "stripe",
+            ruleText = "Did a payment fail?",
+            payloadJson = """{"type":"invoice.payment_failed","data":{"object":{"amount_due":25000,"currency":"usd"}}}""",
+            ruleMode = "ai",
+            turnstileToken = "valid-tok-123"
+        });
+        Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
+    }
 }

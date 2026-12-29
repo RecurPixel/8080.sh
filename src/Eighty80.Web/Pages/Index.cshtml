@@ -116,7 +116,7 @@
 
             @if (Model.TurnstileEnabled)
             {
-                <div class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
+                <div id="pg-turnstile" class="cf-turnstile" data-sitekey="@Model.TurnstileSiteKey" data-action="playground_run"></div>
             }
 
             <button type="submit" id="pg-run-btn" class="btn-primary rounded px-3.5 py-2 text-xs font-medium">@CopyDeck.PlaygroundRunButton</button>

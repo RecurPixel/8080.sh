@@ -322,10 +322,9 @@ public static class CopyDeck
     ];
 
     // Endpoint / Wizard / Errors
-    public const string InvalidLinkTitle = "Invalid or missing manage link";
+    public const string InvalidLinkTitle = "Private or unavailable endpoint";
     public const string InvalidLinkBody =
-        "This endpoint requires the one-time manage link issued when it was created. " +
-        "If you opened the link with its #token fragment, wait a moment while we exchange it for an HttpOnly session cookie.";
+        "This endpoint is private or doesn't exist. Open it from the browser where you created it, or sign in to access saved endpoints.";
 
     public const string ManageLinkOnceBannerTitle = "Save your manage link now";
     public const string ManageLinkOnceBannerBody =

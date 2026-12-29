@@ -329,7 +329,8 @@ public sealed class Phase5HardeningTests(PostgresFixture fixture)
         var sessResp = await client.PostAsJsonAsync($"/e/{epId}/session", new { token = manageToken });
         Assert.Equal(HttpStatusCode.OK, sessResp.StatusCode);
 
-        var t0 = new DateTimeOffset(2026, 12, 28, 5, 0, 0, TimeSpan.Zero);
+        var todayUtc = DateTimeOffset.UtcNow.UtcDateTime.Date;
+        var t0 = new DateTimeOffset(todayUtc.Year, todayUtc.Month, todayUtc.Day, 0, 0, 0, TimeSpan.Zero);
         Guid fwdId, revId, quarId;
         using (var scope = fixture.Factory.Services.CreateScope())
         {

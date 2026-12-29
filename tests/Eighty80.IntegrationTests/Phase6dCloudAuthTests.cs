@@ -182,7 +182,7 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
         Assert.Contains(magicResp.Headers.GetValues("Set-Cookie"),
             c => c.StartsWith("8080_user=", StringComparison.Ordinal) &&
                  c.Contains("httponly", StringComparison.OrdinalIgnoreCase) &&
-                 c.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase));
+                 c.Contains("samesite=lax", StringComparison.OrdinalIgnoreCase));
 
         var userCookiePair = ExtractCookieValue(magicResp, "8080_user");
 
@@ -237,8 +237,27 @@ public sealed class Phase6dCloudAuthTests(PostgresFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, (await userOnly.GetAsync($"/e/{epAId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await userOnly.GetAsync($"/e/{epAId}/events")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await userOnly.GetAsync($"/e/{epBId}")).StatusCode);
+        var unauthB = await userOnly.GetAsync($"/e/{epBId}");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthB.StatusCode);
+        var unauthBHtml = await unauthB.Content.ReadAsStringAsync();
+        Assert.Contains("This endpoint is private or doesn't exist.", System.Net.WebUtility.HtmlDecode(unauthBHtml));
+        Assert.Contains("href=\"/signin\"", unauthBHtml);
+        Assert.Contains("href=\"/\"", unauthBHtml);
         Assert.Equal(HttpStatusCode.Unauthorized, (await userOnly.GetAsync($"/e/{epBId}/events")).StatusCode);
+
+        // 9a. Already authenticated CloudUser visiting GET /signin redirects to /my/endpoints
+        //     (honoring safe local ReturnUrl, rejecting external ReturnUrl)
+        var signedInRedirect = await userOnly.GetAsync("/signin");
+        Assert.Equal(HttpStatusCode.Redirect, signedInRedirect.StatusCode);
+        Assert.Equal("/my/endpoints", signedInRedirect.Headers.Location?.ToString());
+
+        var localReturn = await userOnly.GetAsync($"/signin?ReturnUrl={Uri.EscapeDataString($"/e/{epAId}")}");
+        Assert.Equal(HttpStatusCode.Redirect, localReturn.StatusCode);
+        Assert.Equal($"/e/{epAId}", localReturn.Headers.Location?.ToString());
+
+        var externalReturn = await userOnly.GetAsync($"/signin?ReturnUrl={Uri.EscapeDataString("https://evil.example")}");
+        Assert.Equal(HttpStatusCode.Redirect, externalReturn.StatusCode);
+        Assert.Equal("/my/endpoints", externalReturn.Headers.Location?.ToString());
 
         // 9b. Deleting Endpoint A while signed in as CloudUser redirects to /my/endpoints,
         //     and revisiting deleted GET /e/{epAId} returns themed 404 with Back to home CTA
